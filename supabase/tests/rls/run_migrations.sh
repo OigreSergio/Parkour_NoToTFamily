@@ -8,12 +8,15 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 MIG="$DIR/../../migrations"
 run() { psql -v ON_ERROR_STOP=1 -q -f "$1"; }
 
+# Database creato da zero: l'immagine postgis/postgis installa l'estensione in
+# `public` nel database iniziale, mentre Supabase la tiene in `extensions`.
+psql -d postgres -q -c "drop database if exists $PGDATABASE" -c "create database $PGDATABASE template template1"
 run "$DIR/00_supabase_stub.sql"
 for f in "$MIG"/*.sql; do echo "== migrazione $(basename "$f")"; run "$f"; done
 run "$MIG/0012_accesso_sicuro.sql"
 run "$DIR/rls_tests.sql"
 
-psql -q -c "drop database if exists ${PGDATABASE}_prod" -c "create database ${PGDATABASE}_prod"
+psql -d postgres -q -c "drop database if exists ${PGDATABASE}_prod" -c "create database ${PGDATABASE}_prod"
 export PGDATABASE="${PGDATABASE}_prod"
 run "$DIR/00_supabase_stub.sql"
 run "$DIR/10_schema_produzione.sql"
