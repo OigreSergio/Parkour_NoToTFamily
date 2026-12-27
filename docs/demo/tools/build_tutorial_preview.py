@@ -28,6 +28,7 @@ Va rilanciato quando cambia il seed: la pagina è un artefatto generato.
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -45,7 +46,7 @@ GATE = """<meta name="robots" content="noindex, nofollow">
 (function(){try{var t=localStorage.getItem('pk_pass');
 if(!t){location.replace('/Parkour_NoToTFamily/');return}
 var p=t.split('.');
-crypto.subtle.digest('SHA-256',new TextEncoder().encode('PkFAMILY::pk_4f7934b9aed5ae01b547a0c1::'+p[0])).then(function(b){
+crypto.subtle.digest('SHA-256',new TextEncoder().encode('PkFAMILY::__GATE_SECRET__::'+p[0])).then(function(b){
 var h=Array.prototype.slice.call(new Uint8Array(b),0,8).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
 if(h!==p[1]){try{localStorage.removeItem('pk_pass')}catch(e){}location.replace('/Parkour_NoToTFamily/')}});
 }catch(e){}})();
@@ -277,7 +278,10 @@ def build(app_url: str | None = None, gate: bool = False) -> str:
         "<title>Parkour NoToT · Catalogo Tutorial</title>",
     )
     if gate:
-        page = replace(page, "</head>", GATE)
+        secret = os.environ.get("PK_GATE_SECRET", "")
+        if not secret:
+            raise SystemExit("--gate richiede la variabile d'ambiente PK_GATE_SECRET")
+        page = replace(page, "</head>", GATE.replace("__GATE_SECRET__", secret))
     return page
 
 

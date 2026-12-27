@@ -1,3 +1,5 @@
+# Solo per lo sviluppo: le porte ascoltano su questo computer e basta, perché le
+# credenziali qui sotto sono di prova e Docker scavalca il firewall del sistema.
 services:
   db:
     image: postgis/postgis:16-3.4
@@ -6,7 +8,7 @@ services:
       POSTGRES_PASSWORD: parkour
       POSTGRES_DB: parkour
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
@@ -15,29 +17,16 @@ services:
       timeout: 5s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   api:
     build: ./backend
     env_file: ./backend/.env
     environment:
       DATABASE_URL: postgresql+asyncpg://parkour:parkour@db:5432/parkour
-      REDIS_URL: redis://redis:6379/0
     depends_on:
       db:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     command: >
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000"
@@ -49,7 +38,7 @@ services:
     depends_on:
       - api
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
 volumes:
   db_data:

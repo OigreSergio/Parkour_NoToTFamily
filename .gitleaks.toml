@@ -9,8 +9,17 @@ title = "PkFAMILY"
 [extend]
 useDefault = true
 
+# Le regole predefinite non conoscono la chiave segreta di Supabase.
+[[rules]]
+id = "supabase-secret-key"
+description = "Chiave segreta di Supabase: scavalca ogni regola RLS"
+regex = '''sb_secret_[A-Za-z0-9_-]{16,}'''
+keywords = ["sb_secret_"]
+
 [allowlist]
 description = "Chiave pubblicabile di Supabase: pubblica per progetto"
 regexes = [
   'sb_publishable_[A-Za-z0-9_-]+',
+  # Valori inventati, scritti per esteso, nei test.
+  'sb_secret_solo-per-i-test-000000',
 ]

@@ -2,9 +2,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
+import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from jose import JWTError, jwt
 
 from app.core.config import get_settings
 
@@ -40,5 +40,5 @@ def decode_token(token: str) -> dict[str, Any]:
     settings = get_settings()
     try:
         return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-    except JWTError as e:
+    except jwt.InvalidTokenError as e:
         raise ValueError("invalid token") from e

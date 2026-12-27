@@ -268,3 +268,8 @@ tmp/
 # Backup completo: contiene dati personali, resta locale
 📲/backup-completo.json
 scripts/data/cities1000.zip
+
+# === Gateway (Cloudflare Worker) ===
+.dev.vars*
+!.dev.vars.example
+.wrangler/

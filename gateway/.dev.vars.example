@@ -1,0 +1,11 @@
+# Copiare in `.dev.vars` (ignorato da git) per lo sviluppo locale.
+# In produzione questi valori si impostano come "Secret" nel pannello Cloudflare.
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
+# 32 byte casuali in base64. Cambiarla scollega tutti gli utenti.
+SESSION_KEY=
+# log: scrive le mail nel terminale invece di spedirle (vietato in produzione)
+MAIL_PROVIDER=log
+MAIL_FROM=prova@example.test
+MAIL_API_KEY=

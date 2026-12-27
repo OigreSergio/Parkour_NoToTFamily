@@ -2,7 +2,7 @@
 
 help:
 	@echo "Common targets:"
-	@echo "  up          Bring the full stack up (db, redis, api, web-admin)"
+	@echo "  up          Bring the full stack up (db, api, web-admin)"
 	@echo "  down        Stop the stack"
 	@echo "  logs        Tail logs"
 	@echo "  migrate     Apply DB migrations"
