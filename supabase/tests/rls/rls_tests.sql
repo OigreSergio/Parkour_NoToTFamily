@@ -130,8 +130,8 @@ begin
   perform pg_temp.as_user(null);
   perform pg_temp.check(pg_temp.denied('select role from public.profiles limit 1'),
     'anonimo legge la colonna role dei profili (F4)');
-  perform pg_temp.check(not pg_temp.denied('select display_name from public.profiles limit 1'),
-    'anonimo non riesce a leggere il nome pubblico');
+  perform pg_temp.check(pg_temp.denied('select display_name from public.profiles limit 1'),
+    'anonimo legge il nome dei membri (P1)');
   perform pg_temp.as_admin_db();
 
   perform pg_temp.as_user('00000000-0000-0000-0000-00000000a002');
@@ -166,6 +166,93 @@ begin
   select count(*) into n from pg_tables
     where schemaname = 'public' and not rowsecurity;
   perform pg_temp.check(n = 0, 'tabelle in public senza RLS attiva: ' || n);
+end $$;
+
+-- 10. Privacy: nessun dato personale visibile a chi non ne è titolare --------
+-- Fixture: a002 (adulto) ha una conversazione con a001 (minorenne), un
+-- messaggio, uno spot con like, una qualifica, una prova e un'accettazione.
+-- b005 non ha nessun legame con loro.
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000b005', 'estraneo@example.test');
+insert into public.spots (name, location, status, submitted_by)
+  values ('spot-privacy', extensions.geography('SRID=4326;POINT(12.5 41.9)'), 'verified',
+          '00000000-0000-0000-0000-00000000a002');
+insert into public.spot_likes (spot_id, user_id)
+  select id, '00000000-0000-0000-0000-00000000a002' from public.spots where name = 'spot-privacy';
+insert into public.conversations (id, kind, created_by)
+  values ('00000000-0000-0000-0000-0000000c0001', 'direct', '00000000-0000-0000-0000-00000000a002');
+insert into public.conversation_members (conversation_id, user_id) values
+  ('00000000-0000-0000-0000-0000000c0001', '00000000-0000-0000-0000-00000000a002'),
+  ('00000000-0000-0000-0000-0000000c0001', '00000000-0000-0000-0000-00000000a001');
+insert into public.messages (conversation_id, author_id, body)
+  values ('00000000-0000-0000-0000-0000000c0001', '00000000-0000-0000-0000-00000000a002', 'messaggio privato');
+insert into public.instructor_certifications (user_id, issuing_body, certificate_filename, certificate_sha256, identity_filename, identity_sha256, status)
+  values ('00000000-0000-0000-0000-00000000a002', 'ente', 'cert.pdf', 'aa', 'id.pdf', 'bb', 'pending');
+insert into public.experience_quiz_attempts (user_id, claimed_band, questions, score, total, passed, granted_band)
+  values ('00000000-0000-0000-0000-00000000a002', 'few_months', '[]', 1, 2, false, 'less_than_month');
+insert into public.legal_acceptances (user_id, document_id, document_version)
+  values ('00000000-0000-0000-0000-00000000a002', 'liability_waiver', 1);
+
+do $$
+declare n int;
+begin
+  -- Pubblico anonimo: nessun dato personale
+  perform pg_temp.as_user(null);
+  perform pg_temp.check(pg_temp.denied('select id from public.profiles'), 'anonimo legge profili (P1)');
+  perform pg_temp.check(pg_temp.denied('select user_id from public.spot_likes'), 'anonimo legge like (P2)');
+  perform pg_temp.check(pg_temp.denied('select submitted_by from public.spots'), 'anonimo legge autore spot (P3)');
+  perform pg_temp.check(pg_temp.denied('select body from public.messages'), 'anonimo legge messaggi (P4)');
+  perform pg_temp.check(pg_temp.denied('select * from public.instructor_certifications'), 'anonimo legge qualifiche (P4)');
+  perform pg_temp.check(pg_temp.denied('select * from public.legal_acceptances'), 'anonimo legge accettazioni (P4)');
+  perform pg_temp.check(pg_temp.denied('select * from public.experience_quiz_attempts'), 'anonimo legge prove (P4)');
+  perform pg_temp.check(pg_temp.denied('select * from public.member_profiles'), 'anonimo legge member_profiles (P4)');
+  perform pg_temp.check(pg_temp.denied('select * from public.conversation_members'), 'anonimo legge membri chat (P4)');
+  select count(*) into n from public.spot_like_counts;
+  perform pg_temp.check(n = 1, 'conteggio like non disponibile al pubblico');
+  perform pg_temp.as_admin_db();
+
+  -- Estraneo autenticato: nessun dato di a001/a002
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000b005');
+  select count(*) into n from public.profiles where id in
+    ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000a002');
+  perform pg_temp.check(n = 0, 'estraneo vede profili altrui (P1)');
+  select count(*) into n from public.spot_likes;
+  perform pg_temp.check(n = 0, 'estraneo vede like altrui (P2)');
+  select count(*) into n from public.messages;
+  perform pg_temp.check(n = 0, 'estraneo legge messaggi di una chat altrui (P4)');
+  select count(*) into n from public.conversation_members;
+  perform pg_temp.check(n = 0, 'estraneo vede membri di una chat altrui (P4)');
+  select count(*) into n from public.instructor_certifications;
+  perform pg_temp.check(n = 0, 'estraneo legge qualifiche altrui (P4)');
+  select count(*) into n from public.legal_acceptances;
+  perform pg_temp.check(n = 0, 'estraneo legge accettazioni altrui (P4)');
+  select count(*) into n from public.experience_quiz_attempts;
+  perform pg_temp.check(n = 0, 'estraneo legge prove altrui (P4)');
+  perform pg_temp.as_admin_db();
+
+  -- Titolare: vede i propri dati
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000a002');
+  select count(*) into n from public.instructor_certifications;
+  perform pg_temp.check(n = 1, 'titolare non vede la propria qualifica');
+  select count(*) into n from public.messages;
+  perform pg_temp.check(n = 1, 'membro non vede i messaggi della propria chat');
+  perform pg_temp.as_admin_db();
+
+  -- Compagno di chat: vede il profilo del compagno, non dei non compagni
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000a001');
+  select count(*) into n from public.profiles where id = '00000000-0000-0000-0000-00000000a002';
+  perform pg_temp.check(n = 1, 'compagno di chat non vede il nome dell altro membro');
+  select count(*) into n from public.instructor_certifications;
+  perform pg_temp.check(n = 0, 'compagno di chat legge le qualifiche altrui (P4)');
+  perform pg_temp.as_admin_db();
+
+  -- Admin: vede profili, like, qualifiche
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000a004');
+  select count(*) into n from public.profiles;
+  perform pg_temp.check(n >= 4, 'admin non vede i profili');
+  select count(*) into n from public.instructor_certifications;
+  perform pg_temp.check(n = 1, 'admin non vede le qualifiche in attesa');
+  perform pg_temp.as_admin_db();
 end $$;
 
 rollback;
