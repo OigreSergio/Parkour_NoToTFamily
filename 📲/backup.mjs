@@ -4,7 +4,9 @@
 //
 // Due modalità:
 //   * PUBBLICA (default): usa la publishable key → salva solo i dati che le
-//     policy RLS rendono pubblici (spot verificati, profili, video, ecc.).
+//     policy RLS rendono pubblici (spot verificati, video, ecc.). I profili
+//     NON entrano nel backup pubblico: ruolo e stato di ban sono dati personali
+//     (audit F1, 27/12/2026).
 //     Output: 📲/backup-quotidiano.json (committabile, nessun dato privato).
 //   * COMPLETA: se è impostata SUPABASE_SECRET_KEY salva TUTTO, inclusi gli
 //     utenti auth (email). Output: 📲/backup-completo.json — è nel .gitignore,
@@ -31,6 +33,10 @@ const TABLES = [
   "post_likes", "post_saves", "ratings", "videos", "video_progress",
   "reports", "chats", "chat_members", "messages", "entitlements", "blocked_users",
 ];
+
+// Tabelle che non escono MAI nel backup pubblico, anche se una policy RLS le
+// rendesse leggibili: contengono ruolo, stato di ban o dati personali.
+const PRIVATE_TABLES = new Set(["profiles", "reports", "entitlements", "blocked_users", "messages", "chat_members"]);
 
 const headers = { apikey: key, Authorization: `Bearer ${key}` };
 const PAGE = 1000;
@@ -77,6 +83,10 @@ const backup = {
 };
 
 for (const t of TABLES) {
+  if (!SECRET_KEY && PRIVATE_TABLES.has(t)) {
+    console.log(`- ${t}: esclusa dal backup pubblico`);
+    continue;
+  }
   const rows = await dumpTable(t);
   if (rows.skipped) {
     console.log(`~ ${t}: saltata (HTTP ${rows.status})`);

@@ -1,0 +1,7 @@
+# Audit F7: ogni modifica richiede la revisione del titolare del repository.
+# Vale solo se la protezione del ramo main richiede "Require review from Code
+# owners" (Settings → Rules → Rulesets).
+*                       @OigreSergio
+/supabase/             @OigreSergio
+/.github/              @OigreSergio
+/📲/                   @OigreSergio

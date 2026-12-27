@@ -2,9 +2,9 @@ name: "📲 Backup quotidiano"
 
 # Ogni 24 ore rigenera da zero la branch `backup`: la versione precedente
 # viene distrutta e sostituita dal backup più recente (dati pubblici, RLS).
+# Audit F1: il backup notturno automatico è disattivato. Il backup pubblico
+# veniva committato e reso pubblico ogni notte. Riattivarlo solo dopo verifica.
 on:
-  schedule:
-    - cron: "17 3 * * *" # 03:17 UTC ogni notte
   workflow_dispatch: {}
 
 permissions:

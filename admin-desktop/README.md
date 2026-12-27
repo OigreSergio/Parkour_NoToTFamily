@@ -1,6 +1,12 @@
-# PkFAMILY — Console Admin (PC)
+# PkFAMILY — Console Admin (PC) — RITIRATA
 
-Applicazione desktop per l'uso logistico dell'admin: moderazione spot,
+> **Ritirata (audit F5, 27/12/2026).** Questa console chiedeva la secret key di
+> Supabase nel browser, che bypassa ogni RLS. Il file `index.html` è stato
+> rimosso dal repository. Sostituto previsto dal masterplan (S0-2): console
+> autenticata con ruolo admin, MFA e azioni tramite Edge Functions. Non
+> ricostruire questa console con la secret key nel browser.
+
+Storia originale: applicazione desktop per l'uso logistico dell'admin: moderazione spot,
 gestione utenti, segnalazioni e backup, con pieno controllo sul database.
 
 ## Come si usa
