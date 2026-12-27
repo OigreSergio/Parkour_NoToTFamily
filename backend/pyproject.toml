@@ -19,14 +19,14 @@ dependencies = [
   "shapely>=2.0",
   "pydantic>=2.7",
   "pydantic-settings>=2.3",
-  "python-jose[cryptography]>=3.3",
+  # Al posto di python-jose, che porta con sé `ecdsa` con falle senza correzione.
+  "pyjwt>=2.10",
   "argon2-cffi>=23.1",
   "python-multipart>=0.0.9",
   "email-validator>=2.1",
   # Lookup MX: dice se un dominio riceve posta e chi la gestisce.
   "dnspython>=2.6",
   "httpx>=0.27",
-  "redis>=5.0",
   "slowapi>=0.1.9",
   "structlog>=24.1",
   "websockets>=12.0",
@@ -39,7 +39,6 @@ dev = [
   "pytest-cov>=5.0",
   "ruff>=0.4",
   "mypy>=1.10",
-  "types-python-jose",
   "factory-boy>=3.3",
   "asgi-lifespan>=2.1",
 ]

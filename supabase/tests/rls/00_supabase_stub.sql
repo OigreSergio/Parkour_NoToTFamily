@@ -22,7 +22,15 @@ create table if not exists auth.users (
   id                  uuid primary key,
   email               text,
   raw_user_meta_data  jsonb not null default '{}'::jsonb,
-  is_anonymous        boolean not null default false
+  is_anonymous        boolean not null default false,
+  encrypted_password  text,
+  email_confirmed_at  timestamptz,
+  banned_until        timestamptz
+);
+create table if not exists auth.sessions (
+  id      uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  refresh text
 );
 
 create or replace function auth.jwt() returns jsonb

@@ -1,0 +1,36 @@
+{
+  // Il Worker risponde alle pagine di accesso, all'account, all'admin e alle API.
+  // I file dell'app in `public/` li serve Cloudflare da solo, gratis e senza limiti,
+  // con le intestazioni di `public/_headers` (generato da scripts/static_headers.ts).
+  "name": "pkfamily",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/accedi", "/registrati", "/esci", "/password-dimenticata",
+      "/reimposta", "/conferma", "/sicurezza/*", "/account", "/account/*", "/admin", "/admin/*"]
+  },
+  // Una volta al giorno: pulizia dei dati scaduti. Tiene anche attivo il
+  // progetto Supabase gratuito, che va in pausa dopo una settimana senza query.
+  "triggers": { "crons": ["41 3 * * *"] },
+  // Solo valori pubblici. I segreti si impostano dal pannello Cloudflare come
+  // "Secret": SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SESSION_KEY, MAIL_API_KEY.
+  "vars": { "ENVIRONMENT": "development", "APP_ORIGIN": "http://localhost:8787" },
+  "env": {
+    "production": {
+      "name": "pkfamily",
+      "workers_dev": true,
+      "vars": {
+        "ENVIRONMENT": "production",
+        // DA COMPILARE prima del primo deploy: il gateway rifiuta di partire finché sono così.
+        "APP_ORIGIN": "https://DA-COMPILARE",
+        "SUPABASE_URL": "https://DA-COMPILARE",
+        "MAIL_PROVIDER": "brevo",
+        "MAIL_FROM": "DA-COMPILARE"
+      }
+    }
+  }
+}

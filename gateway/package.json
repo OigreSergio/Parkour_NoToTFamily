@@ -1,0 +1,22 @@
+{
+  "name": "pk-gateway",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "headers": "node scripts/static_headers.ts",
+    "check-public": "node scripts/check_public.ts",
+    "dev": "wrangler dev",
+    "deploy": "npm run headers && npm run check-public && wrangler deploy --env production"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.0.0",
+    "pg": "8.23.1",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  }
+}

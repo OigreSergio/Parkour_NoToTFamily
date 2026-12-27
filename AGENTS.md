@@ -14,6 +14,7 @@ Python che gira in remoto è il servizio di supporto in `remote-service/`.
 | Cartella | Cosa | Stato | Lingua del codice |
 | --- | --- | --- | --- |
 | `remote-service/` | pacchetto Python `pkremote`: stato, proxy dei percorsi, job | attivo, è dove si sviluppa in Python | Python 3.11, FastAPI |
+| `gateway/` | Cloudflare Worker: accesso, sessioni, avvisi, upload, ordini, area admin, passaggio verso Supabase | attivo; le regole sui dati restano nelle RLS | TypeScript, SQL (`0012`) |
 | `supabase/` | migrazioni SQL e seed del progetto Supabase | schema di riferimento; quello reale di produzione differisce (vedi analisi) | SQL, Node |
 | `backend/` | API FastAPI completa nata prima della scelta di Supabase | scaffold, non in produzione: **non estenderlo** (decisione G del masterplan) | Python |
 | `mobile/` | app Flutter | sorgenti indietro rispetto alla build pubblicata | Dart |
@@ -86,6 +87,9 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
 ruff check . && pytest          # gli stessi controlli della CI
 pkremote serve                  # http://127.0.0.1:8080/healthz, /docs
 pkremote jobs && pkremote job ping
+
+# gateway (serve un PostgreSQL locale: PGHOST, PGUSER, PGPASSWORD)
+cd gateway && npm ci && npm run check && npm test
 
 # backend (solo per leggere: non estenderlo)
 cd backend && ruff check . && pytest      # i test con database richiedono Postgres+PostGIS

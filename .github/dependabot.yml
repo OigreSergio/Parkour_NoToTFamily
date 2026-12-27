@@ -12,6 +12,11 @@ updates:
     schedule:
       interval: weekly
     labels: [dipendenze, remote-service]
+  - package-ecosystem: npm
+    directory: /gateway
+    schedule:
+      interval: weekly
+    labels: [dipendenze, gateway]
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -240,8 +240,10 @@ begin
 
   -- Compagno di chat: vede il profilo del compagno, non dei non compagni
   perform pg_temp.as_user('00000000-0000-0000-0000-00000000a001');
-  select count(*) into n from public.profiles where id = '00000000-0000-0000-0000-00000000a002';
+  select count(*) into n from public.chat_peer_names() where user_id = '00000000-0000-0000-0000-00000000a002';
   perform pg_temp.check(n = 1, 'compagno di chat non vede il nome dell altro membro');
+  select count(*) into n from public.profiles where id = '00000000-0000-0000-0000-00000000a002';
+  perform pg_temp.check(n = 0, 'compagno di chat legge il profilo altrui (0012)');
   select count(*) into n from public.instructor_certifications;
   perform pg_temp.check(n = 0, 'compagno di chat legge le qualifiche altrui (P4)');
   perform pg_temp.as_admin_db();

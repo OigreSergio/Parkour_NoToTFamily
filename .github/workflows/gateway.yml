@@ -1,0 +1,44 @@
+name: Gateway
+
+# Prove di sicurezza del gateway: runtime vero di Cloudflare e PostgreSQL vero.
+on:
+  push:
+    paths: ["gateway/**", "supabase/**", ".github/workflows/gateway.yml"]
+  pull_request:
+    paths: ["gateway/**", "supabase/**", ".github/workflows/gateway.yml"]
+  schedule:
+    - cron: "37 5 * * 1" # ogni lunedì: nuove vulnerabilità nelle dipendenze
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  sicurezza:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: prova-locale-non-reale
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: prova-locale-non-reale
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run check
+      - run: npm test
+      - run: npm run check-public

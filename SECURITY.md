@@ -16,7 +16,13 @@ We aim to acknowledge reports within 48 hours and ship a fix or mitigation withi
 In scope: the backend API, mobile app, web admin, and CI configuration in this repository.
 Out of scope: third-party services we depend on (please report to them directly), social engineering, physical attacks.
 
-## Hardening checklist
+## Accesso e sessioni (gateway)
+
+Il codice che protegge accesso, sessioni e dati è in `gateway/`, con la migrazione
+`supabase/migrations/0012_accesso_sicuro.sql`. Le password le conserva Supabase Auth
+come hash bcrypt; il browser riceve solo un cookie `HttpOnly`. Prove: `gateway/test/`.
+
+## Hardening checklist (`backend/`, non in produzione)
 
 - [x] Passwords hashed with Argon2id
 - [x] JWT access tokens (short-lived) + refresh tokens (rotation on use)
