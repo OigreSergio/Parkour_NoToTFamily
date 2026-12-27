@@ -1,0 +1,48 @@
+name: Test RLS
+
+# Audit F6: ogni modifica alle migrazioni o alle policy viene provata su un
+# Postgres con PostGIS, con le stesse migrazioni di Supabase e un ambiente che
+# imita auth.uid(). Il test fallisce se una policy concede più del previsto.
+on:
+  push:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/rls-tests.yml"
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/rls-tests.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  rls:
+    name: Migrazioni e test RLS
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: prova-locale-non-reale
+          POSTGRES_DB: pkrls
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: prova-locale-non-reale
+      PGDATABASE: pkrls
+    steps:
+      - uses: actions/checkout@v4
+      - name: Client PostgreSQL
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Applica migrazioni e lancia i test
+        run: bash supabase/tests/rls/run_migrations.sh

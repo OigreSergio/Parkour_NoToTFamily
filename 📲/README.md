@@ -32,8 +32,8 @@ SUPABASE_SECRET_KEY=sb_secret_... node "📲/backup.mjs"  # backup completo (res
 
 Il backup completo (`backup-completo.json`) è nel `.gitignore`: **non
 committarlo e non condividerlo** — contiene dati personali degli utenti
-(GDPR). La console admin (`admin-desktop/`) ha un pulsante che scarica lo
-stesso backup completo con un click.
+(GDPR). La vecchia console admin (`admin-desktop/`, ritirata nell'audit F5) non
+è più disponibile: il backup completo va fatto da riga di comando.
 
 ## Piano di recovery
 
