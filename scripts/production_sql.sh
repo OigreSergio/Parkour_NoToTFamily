@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Unisce in un file solo ciò che va eseguito sul database di produzione:
-# migrazioni 0012-0017, spot, video e controllo finale. Si può rieseguire.
+# migrazioni 0012-0018, spot, video e controllo finale. Si può rieseguire.
 #
 # Uso: bash scripts/production_sql.sh > pkfamily.sql   (poi SQL Editor → Run)
 set -euo pipefail
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 echo "-- PkFAMILY: tutto il database in un file solo."
 echo "-- Tutto o niente: se qualcosa va storto, il database resta com'era."
 echo "begin;"
-cat supabase/migrations/001[2-7]_*.sql
+cat supabase/migrations/001[2-8]_*.sql
 python3 scripts/spots_import_sql.py
 python3 scripts/videos_import_sql.py
 cat <<'SQL'

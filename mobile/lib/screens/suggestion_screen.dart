@@ -113,7 +113,9 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                               () => _pickFrom(
                                 pool
                                     .where(
-                                      (v) => v.difficulty < current.difficulty,
+                                      (v) =>
+                                          (v.difficulty ?? 0) <
+                                          (current.difficulty ?? 0),
                                     )
                                     .toList(),
                                 'Non ce ne sono di più facili.',
@@ -129,7 +131,9 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                               () => _pickFrom(
                                 pool
                                     .where(
-                                      (v) => v.difficulty > current.difficulty,
+                                      (v) =>
+                                          (v.difficulty ?? 0) >
+                                          (current.difficulty ?? 0),
                                     )
                                     .toList(),
                                 'Non ce ne sono di più difficili.',
@@ -183,9 +187,8 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                       pool.isEmpty
                           ? null
                           : () {
-                            final sorted = [...pool]..sort(
-                              (a, b) => a.difficulty.compareTo(b.difficulty),
-                            );
+                            final sorted = [...pool]
+                              ..sort(TutorialVideo.byDifficulty);
                             showModalBottomSheet<void>(
                               context: context,
                               showDragHandle: true,
@@ -219,7 +222,7 @@ class _SuggestionCard extends StatelessWidget {
       child: ListTile(
         leading: DifficultyGauge(difficulty: video.difficulty),
         title: Text(video.title),
-        subtitle: Text(video.level),
+        subtitle: Text(video.livelloLeggibile),
         trailing: const Icon(Icons.chevron_right),
         onTap:
             () => Navigator.of(context).push(

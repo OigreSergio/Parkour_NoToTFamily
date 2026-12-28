@@ -32,8 +32,33 @@ void main() {
       expect(video.title, '');
       expect(video.url, isNull);
       expect(video.trickCategory, isNull);
-      expect(video.difficulty, 1);
+      expect(video.difficulty, isNull, reason: 'non valutato non è facile');
       expect(video.landed, isFalse);
+    });
+
+    test('si ordina dal più facile al più difficile', () {
+      TutorialVideo v(String title, String level, int? difficulty) =>
+          TutorialVideo.fromJson({
+            'id': title,
+            'title': title,
+            'level': level,
+            'difficulty': difficulty,
+          });
+      final sorted = [
+        v('Webster', 'advanced', 8),
+        v('Kong', 'intermediate', 4),
+        v('Safety', 'beginner', 2),
+        v('Cat leap', 'intermediate', 3),
+        v('Senza voto', 'beginner', null),
+      ]..sort(TutorialVideo.byDifficulty);
+
+      expect(sorted.map((x) => x.title), [
+        'Senza voto',
+        'Safety',
+        'Cat leap',
+        'Kong',
+        'Webster',
+      ]);
     });
 
     test('una tappa del percorso porta ordine, nota e autore', () {

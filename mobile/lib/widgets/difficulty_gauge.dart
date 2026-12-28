@@ -9,12 +9,12 @@ class DifficultyGauge extends StatelessWidget {
   const DifficultyGauge({super.key, required this.difficulty, this.size = 32});
 
   /// 1–10, clamped for safety.
-  final int difficulty;
+  /// `null` = non valutata: non si disegna niente.
+  final int? difficulty;
 
   final double size;
 
-  Color get _color {
-    final d = difficulty.clamp(1, 10);
+  Color _colorFor(int d) {
     if (d <= 3) return Colors.green;
     if (d <= 5) return Colors.amber;
     if (d <= 7) return Colors.orange;
@@ -23,21 +23,22 @@ class DifficultyGauge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = difficulty.clamp(1, 10);
+    final d = difficulty?.clamp(1, 10);
+    if (d == null) return const SizedBox.shrink();
     return Semantics(
-      label: 'Difficulty $d out of 10',
+      label: 'Difficoltà $d su 10',
       child: SizedBox(
         width: size,
         height: size,
         child: CustomPaint(
-          painter: _GaugePainter(fraction: d / 10, color: _color),
+          painter: _GaugePainter(fraction: d / 10, color: _colorFor(d)),
           child: Center(
             child: Text(
               '$d',
               style: TextStyle(
                 fontSize: size * 0.4,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade700,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ),

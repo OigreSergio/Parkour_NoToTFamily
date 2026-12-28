@@ -49,7 +49,7 @@ export class Harness {
     this.pool = new pg.Pool({ database: name, max: 20 });
     this.pool.on("error", () => {});
     await this.pool.query("create extension pgcrypto");
-    for (const f of ["../../supabase/tests/rls/00_supabase_stub.sql", "../../supabase/tests/rls/10_schema_produzione.sql", "../../supabase/migrations/0012_accesso_sicuro.sql", "../../supabase/migrations/0013_schema_reale.sql", "../../supabase/migrations/0014_spot_del_mondo.sql", "../../supabase/migrations/0015_lancio_gratuito.sql", "../../supabase/migrations/0016_app.sql", "../../supabase/migrations/0017_avvisi.sql"]) {
+    for (const f of ["../../supabase/tests/rls/00_supabase_stub.sql", "../../supabase/tests/rls/10_schema_produzione.sql", "../../supabase/migrations/0012_accesso_sicuro.sql", "../../supabase/migrations/0013_schema_reale.sql", "../../supabase/migrations/0014_spot_del_mondo.sql", "../../supabase/migrations/0015_lancio_gratuito.sql", "../../supabase/migrations/0016_app.sql", "../../supabase/migrations/0017_avvisi.sql", "../../supabase/migrations/0018_livelli_video.sql"]) {
       await this.pool.query(readFileSync(path(f), "utf8"));
     }
 

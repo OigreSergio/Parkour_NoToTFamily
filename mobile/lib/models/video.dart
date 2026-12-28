@@ -1,8 +1,8 @@
 /// Un video del catalogo.
 ///
-/// Colonne reali di `videos` dopo le migration 0006 e 0008: `id, title, url,
+/// Colonne reali di `videos` dopo la migrazione 0018: `id, title, url,
 /// category, level, created_at, is_starter, order_index, description,
-/// safety_note, author, source, stage`.
+/// safety_note, author, source, stage, difficulty, trick_category`.
 ///
 /// **Nessun video è a pagamento.** Il servizio è gratuito e chi ha un account
 /// li vede tutti: `is_premium` e `locked` non
@@ -19,7 +19,7 @@ class TutorialVideo {
     required this.category,
     required this.level,
     this.trickCategory,
-    this.difficulty = 1,
+    this.difficulty,
     this.durationSeconds = 0,
     this.landed = false,
     this.isStarter = false,
@@ -47,12 +47,17 @@ class TutorialVideo {
   /// `beginner` | `intermediate` | `advanced`.
   final String level;
 
+  /// Dal più facile: per ordinare. Un livello sconosciuto va in fondo.
+  static const List<String> levels = ['beginner', 'intermediate', 'advanced'];
+
   /// Il livello come lo legge una persona.
   ///
   /// `level` resta il valore del database (`beginner|intermediate|advanced`):
   /// è un dato, e tradurlo alla fonte romperebbe i filtri. Quello che si
   /// mostra però è italiano, come tutto il resto dell'app.
-  String get livelloLeggibile => switch (level) {
+  String get livelloLeggibile => levelName(level);
+
+  static String levelName(String level) => switch (level) {
     'beginner' => 'Principiante',
     'intermediate' => 'Intermedio',
     'advanced' => 'Avanzato',
@@ -65,8 +70,9 @@ class TutorialVideo {
   /// `bar_tricks` | `ground_tricks` | `other`. `null` for non-tutorial videos.
   final String? trickCategory;
 
-  /// 1–10, where 10 is the hardest. Drives the difficulty gauge.
-  final int difficulty;
+  /// Da 1 a 10, dove 10 è il più difficile. `null` = nessuno l'ha valutata, e
+  /// allora non si mostra un numero: «1» direbbe «facile» a chi si fida.
+  final int? difficulty;
 
   final int durationSeconds;
 
@@ -95,6 +101,17 @@ class TutorialVideo {
   final String? author;
 
   final DateTime createdAt;
+
+  /// Prima per livello, poi per difficoltà, poi per nome.
+  static int byDifficulty(TutorialVideo a, TutorialVideo b) {
+    int rank(TutorialVideo v) =>
+        levels.contains(v.level) ? levels.indexOf(v.level) : levels.length;
+    final level = rank(a) - rank(b);
+    if (level != 0) return level;
+    final difficulty = (a.difficulty ?? 0) - (b.difficulty ?? 0);
+    if (difficulty != 0) return difficulty;
+    return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+  }
 
   bool get hasVideo => url != null && url!.isNotEmpty;
 
@@ -130,7 +147,7 @@ class TutorialVideo {
     category: (json['category'] as String?) ?? 'practice',
     level: (json['level'] as String?) ?? 'beginner',
     trickCategory: json['trick_category'] as String?,
-    difficulty: (json['difficulty'] as num?)?.toInt() ?? 1,
+    difficulty: (json['difficulty'] as num?)?.toInt(),
     durationSeconds: (json['duration_seconds'] as num?)?.toInt() ?? 0,
     landed: (json['landed'] as bool?) ?? false,
     isStarter: (json['is_starter'] as bool?) ?? false,
