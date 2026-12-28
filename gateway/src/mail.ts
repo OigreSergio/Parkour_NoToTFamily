@@ -23,6 +23,7 @@ export async function sendMail(config: Config, to: string, subject: string, line
   if (config.gmailPassword) {
     try {
       await sendSmtp(config.gmailServer, config.gmailPassword, { from: config.mailFrom, to, subject, text, html: htmlBody });
+      console.log(`posta: «${subject}» consegnata a Gmail`);
       return;
     } catch (error) {
       // Password revocata o limite giornaliero: meglio un'email nello spam che nessuna email.
@@ -40,7 +41,8 @@ export async function sendMail(config: Config, to: string, subject: string, line
       ? { sender: { name: "PkFAMILY", email: config.mailFrom }, to: [{ email: to }], subject, textContent: text, htmlContent: htmlBody }
       : { from: `PkFAMILY <${config.mailFrom}>`, to: [to], subject, text, html: htmlBody }),
   });
-  if (!res.ok) throw new Error(`posta non spedita: ${res.status}`);
+  if (!res.ok) throw new Error(`posta non spedita: ${config.mailProvider} ${res.status}`);
+  console.log(`posta: «${subject}» consegnata a ${config.mailProvider}${config.gmailPassword ? " (riserva)" : "; manca GMAIL_APP_PASSWORD"}`);
 }
 
 const link = (config: Config, path: string, token: string, extra = ""): string => `${config.origin}${path}?t=${token}${extra}`;

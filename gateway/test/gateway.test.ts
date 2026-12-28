@@ -467,6 +467,8 @@ test("email: con Gmail parte da lì, firmabile e senza comandi infilati; se Gmai
   await b.post("/password-dimenticata", { email: "posta@example.test" });
   await h.mail("posta@example.test", /nuova password/); // rifiutata da Gmail, arrivata di riserva
   assert.equal(h.gmail.length, 0);
+  assert.ok(h.log.includes("smtp accesso: 535"), "nei registri c'è il motivo");
+  assert.ok(!h.log.includes("posta@example.test"), "ma non l'indirizzo");
   assert.ok(!h.log.includes("abcdefghijklmnop"), "la password non finisce nei log");
 
   h.gmailRefuses = false;

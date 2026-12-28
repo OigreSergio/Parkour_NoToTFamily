@@ -24,6 +24,9 @@
     "production": {
       "name": "pkfamily",
       "workers_dev": true,
+      // Registri accesi per i messaggi scritti dal codice. Quelli automatici restano spenti:
+      // conterrebbero gli indirizzi completi, compresi i codici dei link nelle email.
+      "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
       "vars": {
         "ENVIRONMENT": "production",
         // `<nome del Worker>.<sottodominio dell'account>.workers.dev`. Il nome lo decide il pannello

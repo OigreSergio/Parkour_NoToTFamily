@@ -248,9 +248,10 @@ export async function forgot(c: Context, form: Form): Promise<Response> {
   const address = email(form.get("email"));
   await c.limit("forgot-ip", await c.ipHash(), 10, 3600);
   await steady((async () => {
-    if (!await c.db.rpc<boolean>("gw_rate_hit", { p_key: `forgot:${await c.vault.tag("rate", address)}`, p_max: 3, p_window: 3600 })) return;
+    if (!await c.db.rpc<boolean>("gw_rate_hit", { p_key: `forgot:${await c.vault.tag("rate", address)}`, p_max: 3, p_window: 3600 })) { console.warn("posta: limite di 3 richieste all'ora raggiunto, non spedita"); return; }
     const user = await c.db.rpc<{ id: string } | null>("gw_user_by_email", { p_email: address });
     if (user) mailTo(c, address, mails.reset(c.config, await oneTimeToken(c, user.id, "reset")));
+    else console.warn("posta: nessun account con l'indirizzo richiesto, non spedita");
   })(), c.config.production ? 600 : 0);
   return page("Controlla la posta", html`<p>Se esiste un account con questo indirizzo, fra poco ricevi il link. Vale 30 minuti e una volta sola.</p><p class="hint">Funziona solo l'ultimo link chiesto, e se ne possono chiedere 3 all'ora. Guarda anche nello spam.</p>`);
 }
