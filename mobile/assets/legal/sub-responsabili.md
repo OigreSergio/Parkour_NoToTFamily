@@ -1,6 +1,6 @@
 # Chi tratta i dati per conto nostro
 
-Ultimo aggiornamento: 28 dicembre 2026 · versione 3
+Ultimo aggiornamento: 28 dicembre 2026 · versione 4
 
 Questi sono i fornitori che trattano dati degli utenti. L'elenco è corto
 perché la cosa più semplice per proteggere dei dati è non spargerli in giro.
@@ -30,7 +30,18 @@ girare il server che sta fra il browser e il database.
 **Cosa vede:** gli indirizzi IP di chi si collega, come qualsiasi server web.
 I dati che scambi con l'app passano dal server, che non li conserva.
 
+## Google (Gmail)
+
+**Cosa fa:** spedisce le email di conferma, di sicurezza e per la password.
+
+**Cosa vede:** il tuo indirizzo email e il testo di quei messaggi.
+
+**Trasferimenti fuori dall'Europa:** Google può trattare dati anche fuori
+dall'Unione Europea.
+
 ## Brevo
+
+È il servizio di riserva, quando Gmail non è disponibile.
 
 **Cosa fa:** spedisce le email di conferma, di sicurezza e per la password.
 
@@ -54,8 +65,8 @@ indirizzo IP e cosa viene scaricato, come qualsiasi sito.
 ## YouTube (Google)
 
 **Non è un nostro responsabile**, ed è una distinzione che conta: i video non
-sono incorporati. Finché non tocchi tu, da PkFAMILY verso Google non parte
-nessuna richiesta, nemmeno per l'anteprima.
+sono incorporati. Finché non tocchi tu, il tuo browser non si collega a Google,
+nemmeno per l'anteprima.
 
 Se apri un video esci dall'app e vale l'informativa di Google, come per
 qualunque altro link.

@@ -25,7 +25,9 @@ test("registrazione: conferma via email, password salvata solo come hash", async
   const link = linkIn(await h.mail("nuovo@example.test", /Conferma/), /conferma/);
   await b.go("GET", link);
   assert.equal(await count("select count(*) from auth.users where email = 'nuovo@example.test' and email_confirmed_at is not null"), 0, "aprire il link non basta: i filtri antispam li aprono da soli");
-  assert.equal((await b.post("/conferma", { t: tokenOf(link) })).status, 303);
+  assert.equal((await b.post("/conferma", { t: tokenOf(link) })).headers.get("Location"), "/", "dall'email dritti nell'app");
+  assert.equal((await b.who())?.name, "Nuovo Utente");
+  assert.equal((await b.post("/conferma", { t: tokenOf(link) })).status, 410, "una volta sola");
   assert.equal((await b.login("nuovo@example.test", PW)).headers.get("Location"), "/");
   // Nessuna colonna di nessuna tabella contiene la password in chiaro
   const { rows } = await h.pool.query("select table_schema s, table_name t from information_schema.tables where table_schema in ('public','auth','pk_private') and table_type = 'BASE TABLE'");
@@ -94,7 +96,7 @@ test("5 errori: arriva l'email; «No» chiude la sessione di chi attacca e lo ti
   assert.ok(!h.mails.some((m) => m.to === "vittima@example.test"), "prima del quinto errore nessuna email");
   assert.equal((await thief.login("vittima@example.test", "sbagliata-5-xxxx")).status, 401);
   const mail = await h.mail("vittima@example.test", /Stai provando ad accedere/);
-  assert.match(mail.text, /SÌ, sono io/); assert.match(mail.text, /NO, non sono io/); assert.match(mail.text, /reimposta\?t=/);
+  assert.match(mail.text, /Sì, sono io/); assert.match(mail.text, /No, non sono io/); assert.match(mail.text, /reimposta\?t=/);
   assert.ok(!mail.text.includes("truffa.test/") && !mail.text.includes("http://truffa"), "chi attacca non può mettere link nell'email");
 
   assert.equal((await thief.login("vittima@example.test", PW)).status, 429, "dopo 5 errori nemmeno la password giusta");
@@ -126,7 +128,8 @@ test("5 errori: arriva l'email; «No» chiude la sessione di chi attacca e lo ti
 
   // Il titolare cambia password dal link e rientra
   const reset = (await done.text()).match(/\/reimposta\?t=[\w-]+/)![0];
-  assert.equal((await phone.post("/reimposta", { t: tokenOf(reset), password: NEW })).headers.get("Location"), "/accedi?m=password");
+  assert.equal((await phone.post("/reimposta", { t: tokenOf(reset), password: NEW })).headers.get("Location"), "/");
+  assert.equal((await phone.who())?.name, "vittima", "cambiata la password si è già dentro");
   assert.equal((await phone.login("vittima@example.test", PW)).status, 401, "la vecchia password non vale più");
   assert.equal((await phone.login("vittima@example.test", NEW)).status, 303);
 });
@@ -176,7 +179,7 @@ test("link di reset: una volta sola, solo l'ultimo, scade, e chiude tutte le ses
   const id = await h.user("reset@example.test", PW, "reset");
   const b = new Browser(h), other = new Browser(h);
   await other.login("reset@example.test", PW);
-  const ask = async () => { await b.post("/password-dimenticata", { email: "reset@example.test" }); return tokenOf(linkIn(await h.mail("reset@example.test", /Reimposta/), /reimposta/)); };
+  const ask = async () => { await b.post("/password-dimenticata", { email: "reset@example.test" }); return tokenOf(linkIn(await h.mail("reset@example.test", /nuova password/), /reimposta/)); };
   const first = await ask(), second = await ask();
   assert.equal((await b.go("GET", `/reimposta?t=${first}`)).status, 410, "il link vecchio muore quando ne chiedi uno nuovo");
   await h.pool.query("update pk_private.one_time_tokens set expires_at = now() - interval '1 second' where user_id = $1", [id]);
@@ -456,4 +459,38 @@ test("app: mappa solo con account e presa d'atto, chat fra due persone, proposta
   assert.equal(await count("select count(*) from auth.users where id = $1", [ida]), 0);
   assert.equal(await count("select count(*) from public.messages where body = 'ciao' and sender_id is null"), 1, "il messaggio resta, senza autore");
   assert.ok(boss);
+});
+
+test("email: con Gmail parte da lì, firmabile e senza comandi infilati; se Gmail rifiuta passa all'altro servizio", async () => {
+  await h.user("posta@example.test", PW, "posta");
+  const b = new Browser(h);
+  await b.post("/password-dimenticata", { email: "posta@example.test" });
+  await h.mail("posta@example.test", /nuova password/); // rifiutata da Gmail, arrivata di riserva
+  assert.equal(h.gmail.length, 0);
+  assert.ok(!h.log.includes("abcdefghijklmnop"), "la password non finisce nei log");
+
+  h.gmailRefuses = false;
+  try {
+    await b.post("/password-dimenticata", { email: "posta@example.test" });
+    for (let i = 0; i < 100 && !h.gmail.length; i++) await new Promise((r) => setTimeout(r, 30));
+    const talk = h.gmail[0]!;
+    assert.ok(talk.includes(`AUTH PLAIN ${Buffer.from("\0prova@example.test\0abcdefghijklmnop").toString("base64")}`));
+    assert.match(talk, /MAIL FROM:<prova@example\.test>\r\nRCPT TO:<posta@example\.test>\r\nDATA\r\n/);
+    assert.match(talk, /multipart\/alternative/);
+    const parts = [...talk.matchAll(/base64\r\n\r\n([A-Za-z0-9+/=\r\n]+?)\r\n--/g)].map((m) => Buffer.from(m[1]!, "base64").toString());
+    assert.equal(parts.length, 2);
+    for (const p of parts) assert.ok(p.includes(`${h.origin}/reimposta?t=`));
+    assert.ok(talk.split("\r\n").every((l) => l.length <= 200));
+    assert.equal(h.mails.filter((m) => m.to === "posta@example.test").length, 0, "una sola email, non due");
+  } finally { h.gmailRefuses = true; }
+});
+
+test("dal link valgono le stesse regole dell'accesso con password", async () => {
+  const id = await h.user("sospeso@example.test", PW, "sospeso");
+  await h.pool.query("update public.profiles set suspended_until = now() + interval '1 day' where id = $1", [id]);
+  const b = new Browser(h);
+  await b.post("/password-dimenticata", { email: "sospeso@example.test" });
+  const res = await b.post("/reimposta", { t: tokenOf(linkIn(await h.mail("sospeso@example.test", /nuova password/), /reimposta/)), password: NEW });
+  // La sospensione non vieta l'accesso con password: qui deve valere la stessa regola, né più né meno.
+  assert.equal(res.headers.get("Location"), (await new Browser(h).login("sospeso@example.test", NEW)).headers.get("Location") ?? "/accedi?m=password");
 });

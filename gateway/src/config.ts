@@ -17,6 +17,9 @@ export interface Env {
   MAIL_FROM?: string;
   MAIL_API_KEY?: string;
   MAIL_API_URL?: string;
+  /** Facoltativa: "password per le app" della casella MAIL_FROM. Se c'è, spedisce Gmail e l'altro servizio resta di riserva. */
+  GMAIL_APP_PASSWORD?: string;
+  GMAIL_TEST_PORT?: string;
   BREACH_CHECK_URL?: string;
   DEBUG?: string;
   ASSETS?: { fetch(request: Request): Promise<Response> };
@@ -33,12 +36,14 @@ export interface Config {
   mailFrom: string;
   mailKey: string;
   mailUrl: string;
+  gmailPassword: string;
+  gmailServer: { hostname: string; port: number; tls: boolean };
   breachUrl: string;
 }
 
 export class ConfigError extends Error {}
 
-const SECRETS = ["SUPABASE_SECRET_KEY", "SESSION_KEY", "MAIL_API_KEY"] as const;
+const SECRETS = ["SUPABASE_SECRET_KEY", "SESSION_KEY", "MAIL_API_KEY", "GMAIL_APP_PASSWORD"] as const;
 
 export function loadConfig(env: Env): Config {
   const problems: string[] = [];
@@ -94,7 +99,7 @@ export function loadConfig(env: Env): Config {
     if (!supabaseUrl.startsWith("https://")) problems.push("SUPABASE_URL deve usare https");
     if (provider === "log") problems.push("MAIL_PROVIDER=log è solo per lo sviluppo");
     else need("MAIL_API_KEY");
-    if (env.MAIL_API_URL || env.BREACH_CHECK_URL) problems.push("MAIL_API_URL e BREACH_CHECK_URL sono solo per i test");
+    if (env.MAIL_API_URL || env.BREACH_CHECK_URL || env.GMAIL_TEST_PORT) problems.push("MAIL_API_URL, BREACH_CHECK_URL e GMAIL_TEST_PORT sono solo per i test");
   }
 
   if (problems.length) throw new ConfigError(problems.join("; "));
@@ -104,6 +109,11 @@ export function loadConfig(env: Env): Config {
     mailKey: env.MAIL_API_KEY ?? "",
     mailUrl: env.MAIL_API_URL ??
       (provider === "resend" ? "https://api.resend.com/emails" : "https://api.brevo.com/v3/smtp/email"),
+    // Google la mostra a gruppi di quattro lettere: gli spazi non ne fanno parte.
+    gmailPassword: (env.GMAIL_APP_PASSWORD ?? "").replace(/\s/g, ""),
+    gmailServer: env.GMAIL_TEST_PORT
+      ? { hostname: "127.0.0.1", port: Number(env.GMAIL_TEST_PORT), tls: false }
+      : { hostname: "smtp.gmail.com", port: 465, tls: true },
     breachUrl: env.BREACH_CHECK_URL ?? (production ? "https://api.pwnedpasswords.com/range/" : ""),
   };
 }

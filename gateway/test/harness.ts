@@ -14,7 +14,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, type Server as TcpServer, createServer as createTcp } from "node:net";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 
@@ -29,6 +29,10 @@ export class Harness {
   /** Cosa ha ricevuto il finto Supabase: serve a dimostrare cosa NON esce dal server. */
   seen: { path: string; apikey: string | undefined; auth: string | undefined }[] = [];
   files = new Map<string, Buffer>();
+  /** Finto Gmail: conversazioni ricevute; con `gmailRefuses` rifiuta la password. */
+  gmail: string[] = [];
+  gmailRefuses = true;
+  private smtp!: TcpServer;
   accessTtl = 3600;
   log = "";
   pool!: pg.Pool;
@@ -53,12 +57,31 @@ export class Harness {
     await new Promise<void>((done) => this.server.listen(0, "127.0.0.1", done));
     const upstream = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
 
+    this.smtp = createTcp((s) => {
+      let talk = "", data = false, seen = 0;
+      s.on("error", () => {});
+      s.write("220 finto\r\n");
+      s.on("data", (d) => {
+        talk += d;
+        for (let end; (end = talk.indexOf(data ? "\r\n.\r\n" : "\r\n", seen)) >= 0;) {
+          const line = talk.slice(seen, end); seen = end + (data ? 5 : 2);
+          if (data) { data = false; this.gmail.push(talk); s.write("250 ok\r\n"); }
+          else if (line.startsWith("EHLO")) s.write("250-finto\r\n250 AUTH PLAIN\r\n");
+          else if (line.startsWith("AUTH")) s.write(this.gmailRefuses ? "535 no\r\n" : "235 ok\r\n");
+          else if (line === "DATA") { data = true; s.write("354 vai\r\n"); }
+          else s.write("250 ok\r\n");
+        }
+      });
+    });
+    await new Promise<void>((done) => this.smtp.listen(0, "127.0.0.1", done));
+
     const port = 20000 + Math.floor(Math.random() * 20000);
     this.origin = `http://localhost:${port}`;
     const vars = {
       ENVIRONMENT: "development", APP_ORIGIN: this.origin, SUPABASE_URL: upstream, SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE,
       SUPABASE_SECRET_KEY: SECRET, SESSION_KEY: randomBytes(32).toString("base64"), MAIL_PROVIDER: "brevo",
       MAIL_FROM: "prova@example.test", MAIL_API_KEY: "chiave-posta-di-prova", MAIL_API_URL: `${upstream}/mail`, BREACH_CHECK_URL: `${upstream}/range/`,
+      GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop", GMAIL_TEST_PORT: String((this.smtp.address() as AddressInfo).port),
     };
     this.worker = spawn(path("../node_modules/.bin/wrangler"), ["dev", "--ip", "127.0.0.1", "--port", String(port), "--show-interactive-dev-session=false",
       ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])],
@@ -72,6 +95,7 @@ export class Harness {
 
   async stop(): Promise<void> {
     try { process.kill(-this.worker.pid!, "SIGTERM"); } catch { /* già fermo */ }
+    this.smtp.close();
     this.server.closeAllConnections();
     this.server.close();
     await this.pool.end();
@@ -116,13 +140,13 @@ export class Harness {
     if (apikey !== SECRET && apikey !== PUBLISHABLE) return send(401, { message: "Invalid API key" });
     const service = apikey === SECRET;
 
+    const issue = async (u: { id: string }) => {
+      const refresh = randomBytes(9).toString("base64url");
+      await this.pool.query("insert into auth.sessions (user_id, refresh) values ($1, $2)", [u.id, refresh]);
+      send(200, { access_token: this.jwt({ sub: u.id, role: "authenticated", exp: Date.now() / 1000 + this.accessTtl }), refresh_token: refresh, expires_in: this.accessTtl, user: { id: u.id } });
+    };
     if (url.pathname === "/auth/v1/token") {
       const b = body();
-      const issue = async (u: { id: string }) => {
-        const refresh = randomBytes(9).toString("base64url");
-        await this.pool.query("insert into auth.sessions (user_id, refresh) values ($1, $2)", [u.id, refresh]);
-        send(200, { access_token: this.jwt({ sub: u.id, role: "authenticated", exp: Date.now() / 1000 + this.accessTtl }), refresh_token: refresh, expires_in: this.accessTtl, user: { id: u.id } });
-      };
       if (url.searchParams.get("grant_type") === "refresh_token") {
         const { rows: [s] } = await this.pool.query("delete from auth.sessions where refresh = $1 returning user_id as id", [b.refresh_token]);
         return s ? issue(s) : send(400, { code: 400, error_code: "refresh_token_not_found", msg: "x" });
@@ -131,6 +155,18 @@ export class Harness {
       if (!u?.ok) return send(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
       if (!u.email_confirmed_at) return send(400, { code: 400, error_code: "email_not_confirmed", msg: "Email not confirmed" });
       return issue(u);
+    }
+    if (url.pathname === "/auth/v1/admin/generate_link") {
+      if (!service) return send(401, { code: 401, error_code: "no_authorization" });
+      const { rows: [u] } = await this.pool.query("select id from auth.users where email = $1", [body().email]);
+      const hashed = randomBytes(12).toString("hex");
+      this.links.set(hashed, u.id);
+      return send(200, { hashed_token: hashed, verification_type: "magiclink" });
+    }
+    if (url.pathname === "/auth/v1/verify") {
+      const id = this.links.get(body().token_hash);
+      this.links.delete(body().token_hash);
+      return id ? issue({ id }) : send(403, { code: 403, error_code: "otp_expired" });
     }
     if (url.pathname.startsWith("/auth/v1/admin/users")) {
       if (!service) return send(401, { code: 401, error_code: "no_authorization" });
@@ -156,6 +192,7 @@ export class Harness {
     if (url.pathname.startsWith("/rest/v1/")) return this.rest(url, req.method!, body, service, auth, send, (req.headers.accept ?? "").includes("pgrst.object"));
     send(404, {});
   }
+  private links = new Map<string, string>();
   breached = new Map<string, string>();
 
   /** Il sottoinsieme di PostgREST che serve, con i ruoli veri del database. */
