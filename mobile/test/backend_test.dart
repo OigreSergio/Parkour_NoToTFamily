@@ -6,9 +6,10 @@ import 'package:http/testing.dart';
 import 'package:parkour_notot/repositories/spot_repository.dart';
 import 'package:parkour_notot/services/backend.dart';
 
-http.Response _json(Object data, [int status = 200]) => http.Response(
+http.Response _json(http.Request request, Object data, [int status = 200]) => http.Response(
   jsonEncode(data),
   status,
+  request: request,
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
@@ -26,8 +27,8 @@ void main() {
       client: MockClient((request) async {
         seen.add(request);
         return request.url.path == '/api/session'
-            ? _json(session)
-            : _json(const <Object>[], 201);
+            ? _json(request, session)
+            : _json(request, const <Object>[], 201);
       }),
     );
     await backend.loadSession();
@@ -48,7 +49,7 @@ void main() {
     final backend = Backend(
       'https://pk.test',
       onSignedOut: () => signedOut++,
-      client: MockClient((_) async => _json({'message': 'x'}, 401)),
+      client: MockClient((request) async => _json(request, {'message': 'x'}, 401)),
     );
     await expectLater(backend.from('spots').select('id'), throwsException);
     expect(signedOut, 1);
@@ -60,7 +61,7 @@ void main() {
       onSignedOut: () {},
       client: MockClient((request) async {
         final from = int.parse(request.url.queryParameters['offset'] ?? '0');
-        return _json([
+        return _json(request, [
           for (var i = from; i < from + 1000 && i < 1706; i++)
             {'id': '$i', 'name': 'Spot $i', 'lat': 1.0, 'lng': 2.0},
         ]);
