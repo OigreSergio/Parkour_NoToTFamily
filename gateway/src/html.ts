@@ -27,7 +27,7 @@ export const html = (parts: TemplateStringsArray, ...values: Value[]): Markup =>
 export function page(title: string, body: Markup, status = 200, wide = false): Response {
   const doc = html`<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>${title} · PkFAMILY</title><link rel="stylesheet" href="/pk.css"></head>
+<meta name="robots" content="noindex"><title>${title} · PkFAMILY</title><link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/pk.css"></head>
 <body><main class="${wide ? "wide" : ""}"><a class="brand" href="/">PkFAMILY</a><h1>${title}</h1>${body}</main></body></html>`;
   return new Response(doc.value, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
