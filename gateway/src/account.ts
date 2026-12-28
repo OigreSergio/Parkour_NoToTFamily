@@ -18,8 +18,8 @@ export async function accountPage(c: Context): Promise<Response> {
     c.db.rpc<{ sessions: { ua: string; created_at: string; last_seen: string }[]; events: { kind: string; detail: string; at: string }[] }>("gw_my_activity", { p_user: session.user_id }),
     c.accessToken(session), c.csrf(),
   ]);
-  // Con il token dell'utente: il filtro lo applicano le RLS, non questa pagina.
-  const res = await c.db.rest("spot_comments?select=body,created_at&order=created_at.desc&limit=30", {}, access);
+  // I commenti agli spot sono pubblici: qui servono solo i propri.
+  const res = await c.db.rest(`comments?select=body,created_at&user_id=eq.${session.user_id}&order=created_at.desc&limit=30`, {}, access);
   const comments = res.ok ? await res.json() as { body: string; created_at: string }[] : [];
 
   return page("Il tuo account", html`<p>Ciao <strong>${session.name}</strong> · ${session.email}</p>

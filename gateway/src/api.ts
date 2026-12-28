@@ -21,10 +21,11 @@ export async function addComment(c: Context): Promise<Response> {
   if (!body || body.length > 1000) throw new HttpError(400, "Il commento deve avere da 1 a 1000 caratteri.");
   // Caratteri invisibili di controllo e di inversione: servono solo a ingannare chi legge.
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/.test(body)) throw new HttpError(400, "Il commento contiene caratteri non ammessi.");
-  const res = await c.db.rest("spot_comments", {
+  const res = await c.db.rest("comments", {
     method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-    body: JSON.stringify({ spot_id: uuid(input.spot_id), author_id: session.user_id, body }),
+    body: JSON.stringify({ spot_id: uuid(input.spot_id), user_id: session.user_id, body }),
   }, await c.accessToken(session));
+  if (res.status === 403) throw new HttpError(403, "Non puoi commentare con questo account.");
   if (!res.ok) throw new HttpError(res.status === 409 ? 404 : 400, "Commento non salvato.");
   return json({ ok: true }, 201);
 }

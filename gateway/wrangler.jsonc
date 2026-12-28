@@ -2,7 +2,7 @@
   // Il Worker risponde alle pagine di accesso, all'account, all'admin e alle API.
   // I file dell'app in `public/` li serve Cloudflare da solo, gratis e senza limiti,
   // con le intestazioni di `public/_headers` (generato da scripts/static_headers.ts).
-  "name": "pkfamily",
+  "name": "app",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
@@ -17,19 +17,19 @@
   // progetto Supabase gratuito, che va in pausa dopo una settimana senza query.
   "triggers": { "crons": ["41 3 * * *"] },
   // Solo valori pubblici. I segreti si impostano dal pannello Cloudflare come
-  // "Secret": SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SESSION_KEY, MAIL_API_KEY.
+  // "Secret": SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SESSION_KEY, MAIL_API_KEY e
+  // MAIL_FROM (non è un segreto, ma un indirizzo personale non va in un repository pubblico).
   "vars": { "ENVIRONMENT": "development", "APP_ORIGIN": "http://localhost:8787" },
   "env": {
     "production": {
-      "name": "pkfamily",
+      "name": "app",
       "workers_dev": true,
       "vars": {
         "ENVIRONMENT": "production",
-        // DA COMPILARE prima del primo deploy: il gateway rifiuta di partire finché sono così.
-        "APP_ORIGIN": "https://DA-COMPILARE",
-        "SUPABASE_URL": "https://DA-COMPILARE",
-        "MAIL_PROVIDER": "brevo",
-        "MAIL_FROM": "DA-COMPILARE"
+        // Se il sottodominio dell'account non è `pkfamily`, va cambiato anche qui.
+        "APP_ORIGIN": "https://app.pkfamily.workers.dev",
+        "SUPABASE_URL": "https://gkdzdtxqkftebrxhgway.supabase.co",
+        "MAIL_PROVIDER": "brevo"
       }
     }
   }

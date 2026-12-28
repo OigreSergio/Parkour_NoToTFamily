@@ -37,7 +37,8 @@ Per lo stato attuale vince il codice; per la direzione vince il masterplan.
    La chiave pubblicabile di Supabase è pubblica per progetto; la chiave
    segreta e i token non entrano mai nel repository. Se trovi un segreto:
    indica file e riga, non copiarlo, proponi la rotazione.
-3. Solo gli spot verificati sono pubblici. Le regole di prodotto stanno in
+3. Sono pubblici gli spot verificati e quelli `community`, sempre distinguibili
+   (decisione del titolare, 28/12/2026); li pubblica solo un admin. Le regole di prodotto stanno in
    Supabase (RLS, funzioni SQL, Edge Functions): nessuna funzione di prodotto
    nuova in Python.
 4. Privacy: la posizione delle persone non lascia il dispositivo; il servizio

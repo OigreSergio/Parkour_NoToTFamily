@@ -217,7 +217,7 @@ test("XSS: un commento resta testo", async () => {
   assert.match(list.headers.get("Content-Type")!, /application\/json/);
   assert.equal(list.headers.get("X-Content-Type-Options"), "nosniff");
   const [c] = await list.json() as Record<string, unknown>[];
-  assert.equal(c!.body, evil); assert.ok(!("author_id" in c!));
+  assert.equal(c!.body, evil); assert.ok(!("user_id" in c!));
   // Lo stesso testo riflesso in un errore
   const r = await b.go("POST", "/accedi", { body: new URLSearchParams({ csrf: await b.csrf(), email: "xss@example.test", password: "<script>" }) });
   assert.ok(!(await r.text()).includes("<script>"));
@@ -239,7 +239,7 @@ test("ognuno vede solo le proprie cose, anche chiedendo quelle altrui per nome",
   const ida = await h.user("anna@example.test", PW, "anna"); await h.user("bruno@example.test", PW, "bruno");
   const a = new Browser(h), b = new Browser(h), anon = new Browser(h);
   await a.login("anna@example.test", PW); await b.login("bruno@example.test", PW);
-  await h.pool.query("insert into public.ratings values ($1, $2, 8)", [ida, spot]);
+  await h.pool.query("insert into public.ratings (user_id, spot_id, stars) values ($1, $2, 4)", [ida, spot]);
   await a.api("POST", "/api/comments", { spot_id: spot, body: "solo di anna" });
   assert.equal((await (await a.go("GET", "/api/db/ratings")).json() as []).length, 1);
   assert.deepEqual(await (await b.go("GET", `/api/db/ratings?user_id=eq.${ida}`)).json(), []);
@@ -366,6 +366,18 @@ test("il token scaduto si rinnova sul server; se il rinnovo è revocato si esce"
   await h.pool.query("update pk_private.sessions set access_exp = now() where user_id = $1", [id]);
   assert.equal((await b.go("GET", "/account")).status, 401);
   assert.equal(await b.who(), null);
+});
+
+test("utente cancellato: fuori subito, anche se era collegato", async () => {
+  const one = await h.user("cancellato1@example.test", PW, "cancellato1"), two = await h.user("cancellato2@example.test", PW, "cancellato2");
+  const a = new Browser(h), b = new Browser(h);
+  await a.login("cancellato1@example.test", PW); await b.login("cancellato2@example.test", PW);
+  assert.ok(await a.who() && await b.who());
+  await h.pool.query("delete from auth.users where id = $1", [one]);
+  await h.pool.query("delete from public.profiles where id = $1", [two]);
+  assert.equal(await a.who(), null, "cancellato da Authentication");
+  assert.equal(await b.who(), null, "cancellato solo dalla tabella profiles");
+  assert.equal((await b.login("cancellato2@example.test", PW)).status, 401);
 });
 
 test("uscita e «scollega gli altri»", async () => {
