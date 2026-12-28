@@ -50,7 +50,7 @@ void main() {
     // distinzione che pesa di più, molto più del disclaimer in sé.
     expect(testo, contains('non organizziamo'));
     expect(testo, contains('nessuno spot è stato ispezionato'));
-    expect(testo, contains('proprietà privata'));
+    expect(testo, contains('privati o vietati'));
     expect(testo, contains('strumento informativo'));
     expect(testo, contains('allenatore qualificato'));
     expect(testo, contains('di morte'));
