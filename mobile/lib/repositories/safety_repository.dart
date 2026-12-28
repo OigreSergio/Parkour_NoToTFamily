@@ -62,12 +62,12 @@ class SafetyRepository {
         'terms_version': termsVersion,
       });
     } on PostgrestException catch (e) {
-      // 23505: l'aveva già accettato e poi revocato. La prova originale resta
-      // com'era, si toglie soltanto la revoca.
+      // 23505: l'aveva già accettato e poi revocato. Vale la dichiarazione di
+      // adesso; quella di prima resta nello storico tenuto dal database.
       if (e.code != '23505') rethrow;
       await _db
           .from(_table)
-          .update({'revoked_at': null})
+          .update({'revoked_at': null, 'experience': experience.name})
           .eq('user_id', userId)
           .eq('version', notice.version);
     }

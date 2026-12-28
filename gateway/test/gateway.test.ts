@@ -418,6 +418,13 @@ test("app: mappa solo con account e presa d'atto, chat fra due persone, proposta
   assert.ok((await list(a, "/api/db/spots?select=id,name,spot_photos(url)")).length > 0);
   const again = await a.api("POST", "/api/db/safety_acknowledgements", { user_id: ida, ...ACK });
   assert.deepEqual([again.status, ((await again.json()) as { code: string }).code], [400, "23505"]);
+  const ownAck = `/api/db/safety_acknowledgements?user_id=eq.${ida}&version=eq.v2`;
+  assert.equal((await a.api("PATCH", ownAck, { accepted_at: "2020-01-01" })).status, 403, "la data non si riscrive");
+  assert.ok((await a.api("PATCH", ownAck, { revoked_at: "2026-01-01T00:00:00Z" })).ok);
+  assert.deepEqual(await list(a, "/api/db/spots?select=id"), [], "revocato: niente spot");
+  assert.ok((await a.api("PATCH", ownAck, { revoked_at: null, experience: "experienced" })).ok);
+  assert.deepEqual((await h.pool.query("select experience, accepted from pk_private.safety_history where user_id = $1 order by id", [ida])).rows,
+    [{ experience: "beginner", accepted: true }, { experience: "beginner", accepted: false }, { experience: "experienced", accepted: true }]);
 
   assert.deepEqual((await list(a, "/api/people?q=ben")).map((p) => p.name), ["Ben"]);
   assert.deepEqual(await list(a, "/api/people?q=en"), [], "né per pezzi di nome, né sotto le tre lettere");

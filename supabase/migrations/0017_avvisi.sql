@@ -38,6 +38,41 @@ create policy "0017 solo il testo pubblicato" on public.safety_acknowledgements
     and terms_version = '3'
   );
 
+-- Storico: ogni accettazione, revoca o cambio di dichiarazione, con la data del
+-- database. Chi si dichiara prima inesperto e poi esperto lascia entrambe le tracce.
+create table if not exists pk_private.safety_history (
+  id            bigint generated always as identity primary key,
+  user_id       uuid not null references auth.users (id) on delete cascade,
+  version       text not null,
+  text_sha256   text not null,
+  experience    text,
+  terms_version text,
+  accepted      boolean not null,
+  at            timestamptz not null default clock_timestamp()
+);
+create index if not exists safety_history_user on pk_private.safety_history (user_id);
+alter table pk_private.safety_history enable row level security;
+
+create or replace function public.log_safety_acknowledgement()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into pk_private.safety_history (user_id, version, text_sha256, experience, terms_version, accepted)
+  values (new.user_id, new.version, new.text_sha256, new.experience, new.terms_version, new.revoked_at is null);
+  return new;
+end $$;
+revoke all on function public.log_safety_acknowledgement() from public, anon, authenticated;
+drop trigger if exists log_safety_acknowledgement on public.safety_acknowledgements;
+create trigger log_safety_acknowledgement after insert or update on public.safety_acknowledgements
+  for each row execute function public.log_safety_acknowledgement();
+
+grant update (revoked_at, experience) on public.safety_acknowledgements to authenticated;
+drop policy if exists "0017 dichiarazione sempre presente" on public.safety_acknowledgements;
+create policy "0017 dichiarazione sempre presente" on public.safety_acknowledgements
+  as restrictive for update to authenticated
+  using (true) with check (experience is not null or version <> 'v2');
+
 -- I Termini accettati al momento dell'iscrizione, anche da chi poi non apre la mappa.
 create table if not exists pk_private.terms_acceptances (
   user_id     uuid not null references auth.users (id) on delete cascade,
