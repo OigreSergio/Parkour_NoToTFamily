@@ -17,7 +17,7 @@ Python che gira in remoto è il servizio di supporto in `remote-service/`.
 | `gateway/` | Cloudflare Worker: accesso, sessioni, avvisi, upload, ordini, area admin, passaggio verso Supabase | attivo; le regole sui dati restano nelle RLS | TypeScript, SQL (`0012`) |
 | `supabase/` | migrazioni SQL e seed del progetto Supabase | schema di riferimento; quello reale di produzione differisce (vedi analisi) | SQL, Node |
 | `backend/` | API FastAPI completa nata prima della scelta di Supabase | scaffold, non in produzione: **non estenderlo** (decisione G del masterplan) | Python |
-| `mobile/` | app Flutter | sorgenti indietro rispetto alla build pubblicata | Dart |
+| `mobile/` | app Flutter | attivo: è l'app pubblicata, parla solo con `/api` del gateway; non conosce Supabase | Dart |
 | `web-admin/`, `admin-desktop/` | prototipi di console | non compilano o vanno ritirati | TypeScript, HTML |
 | `scripts/` | pipeline dati (spot, foto, QR) e strumenti legati al bundle legacy | in parte da portare come job in `remote-service/` | Python |
 | `infra/` | compose per tile e OSRM self-hosted | pronti, senza dati | YAML |
@@ -97,6 +97,12 @@ cd backend && ruff check . && pytest      # i test con database richiedono Postg
 
 # mobile
 cd mobile && flutter analyze && flutter test
+
+# app compilata, in un browser vero (serve Flutter, Chrome e PostgreSQL)
+cd gateway && npm run build-app && npm run e2e
+
+# un solo file SQL per il database di produzione (lo esegue una persona)
+bash scripts/production_sql.sh > pkfamily.sql
 ```
 
 Le stesse azioni esistono come configurazioni di esecuzione di PyCharm nella
