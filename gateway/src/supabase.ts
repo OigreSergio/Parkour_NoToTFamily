@@ -58,6 +58,19 @@ export class Supabase {
     throw new UpstreamError(`auth token: ${res.status} ${code ?? ""}`);
   }
 
+  /**
+   * Sessione per chi ha appena dimostrato di leggere quella casella. Il link
+   * di Supabase nasce e si consuma qui, sul server: non viaggia mai.
+   */
+  async signInConfirmed(address: string): Promise<Tokens> {
+    const made = await this.auth("/admin/generate_link", "POST", { type: "magiclink", email: address });
+    if (!made.ok) throw new UpstreamError(`auth link: ${made.status}`);
+    const { hashed_token, verification_type } = await made.json() as { hashed_token: string; verification_type: string };
+    const res = await this.auth("/verify", "POST", { type: verification_type, token_hash: hashed_token });
+    if (!res.ok) throw new UpstreamError(`auth verify: ${res.status}`);
+    return Supabase.tokens(res);
+  }
+
   async refresh(refreshToken: string): Promise<Tokens | null> {
     const res = await this.auth("/token?grant_type=refresh_token", "POST", { refresh_token: refreshToken });
     if (res.ok) return Supabase.tokens(res);

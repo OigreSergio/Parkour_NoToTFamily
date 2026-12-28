@@ -17,7 +17,7 @@ for (const [name, change] of Object.entries({
   "Supabase in http": { SUPABASE_URL: "http://x.supabase.co" }, "posta finta": { MAIL_PROVIDER: "log" }, "chiave di sessione corta": { SESSION_KEY: "YWJj" },
   "chiavi scambiate": { SUPABASE_PUBLISHABLE_KEY: "sb_secret_molto-segreta" }, "segreto mancante": { SUPABASE_SECRET_KEY: undefined },
   "segreto in variabile pubblica": { NEXT_PUBLIC_KEY: "sb_secret_molto-segreta" }, "segreto di posta in variabile pubblica": { VITE_MAIL: "k-posta-123" },
-  "segnaposto": { APP_ORIGIN: "https://DA-COMPILARE" }, "indirizzi di test": { MAIL_API_URL: "https://altrove.example" },
+  "porta di prova": { GMAIL_TEST_PORT: "25" }, "password di Gmail in variabile pubblica": { GMAIL_APP_PASSWORD: "abcd", PUBLIC_X: "abcd" }, "segnaposto": { APP_ORIGIN: "https://DA-COMPILARE" }, "indirizzi di test": { MAIL_API_URL: "https://altrove.example" },
 })) {
   test(`rifiuta di partire: ${name}`, () => assert.throws(() => loadConfig({ ...good, ...change } as Env), (e: Error) => !e.message.includes("molto-segreta") && !e.message.includes("k-posta")));
 }

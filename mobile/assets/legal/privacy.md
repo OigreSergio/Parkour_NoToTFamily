@@ -1,6 +1,6 @@
 # Informativa privacy
 
-Ultimo aggiornamento: 28 dicembre 2026 · versione 3
+Ultimo aggiornamento: 28 dicembre 2026 · versione 4
 
 Questa informativa descrive **quello che PkFAMILY fa davvero** con i tuoi dati.
 Dove non facciamo una cosa lo diciamo invece di lasciarlo intendere.
@@ -133,7 +133,9 @@ collegamento con te.
   il contratto include le clausole contrattuali standard della Commissione.
 - **Cloudflare** — consegna l'app al tuo browser e fa girare il server che sta fra
   te e il database.
-- **Brevo** — spedisce le email di conferma, di sicurezza e per la password.
+- **Google (Gmail)** e **Brevo** — spediscono le email di conferma, di sicurezza e per
+  la password. Vedono il tuo indirizzo e il testo di quei messaggi. Google può
+  trattare dati anche fuori dall'Unione Europea.
 - **OpenFreeMap** — fornisce lo sfondo della mappa. Il tuo browser lo scarica da lì,
   quindi quel servizio vede il tuo indirizzo IP e la zona di mappa che guardi.
 - **Wikimedia Commons e Mapillary (Meta)** — ospitano alcune foto degli spot. Quando
@@ -148,8 +150,8 @@ progetto della community, non perché sei tu il prodotto.
 
 ## Quando apri un video
 
-I video stanno su YouTube. Finché non tocchi tu, **da PkFAMILY non parte
-nessuna richiesta verso Google** — nemmeno per l'anteprima, che è disegnata in
+I video stanno su YouTube. Finché non tocchi tu, **il tuo browser non si
+collega a Google** — nemmeno per l'anteprima, che è disegnata in
 locale. Se decidi di aprirne uno, esci dall'app e vale l'informativa di Google.
 
 ## I tuoi diritti

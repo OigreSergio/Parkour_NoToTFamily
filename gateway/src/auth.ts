@@ -2,8 +2,9 @@
 import { type Context } from "./app.ts";
 import { isToken, randomToken, sha256 } from "./crypto.ts";
 import { formatDate, html, page, type Markup } from "./html.ts";
-import { mails, sendMail } from "./mail.ts";
+import { type Line, mails, sendMail } from "./mail.ts";
 import { HttpError, email, redirect } from "./security.ts";
+import type { Tokens } from "./supabase.ts";
 
 const RESET_TTL = 30 * 60;
 const CONFIRM_TTL = 24 * 3600;
@@ -21,7 +22,7 @@ async function steady<T>(work: Promise<T>, ms: number): Promise<T> {
   return result.value;
 }
 
-const mailTo = (c: Context, to: string, [subject, lines]: [string, string[]]): void =>
+const mailTo = (c: Context, to: string, [subject, lines]: [string, Line[]]): void =>
   c.defer(sendMail(c.config, to, subject, lines));
 
 async function oneTimeToken(c: Context, user: string, purpose: "reset" | "confirm"): Promise<string> {
@@ -59,7 +60,7 @@ export async function passwordProblem(c: Context, password: string, address: str
 const NOTES: Record<string, string> = {
   uscito: "Sei uscito.",
   password: "Password cambiata. Ora puoi accedere.",
-  confermata: "Email confermata. Ora puoi accedere.",
+  confermata: "Email confermata. Accedi per aprire l'app.",
 };
 
 export async function loginPage(c: Context, problem?: string, status = 200, address = ""): Promise<Response> {
@@ -103,16 +104,42 @@ export async function login(c: Context, form: Form): Promise<Response> {
     return loginPage(c, "Prima devi confermare l'email: ti abbiamo appena mandato un nuovo link.", 403, address);
   }
 
+  return await openSession(c, gate.attempt, result, address) ? redirect("/") : loginPage(c, WRONG, 401, address);
+}
+
+async function openSession(c: Context, attempt: number | undefined, result: Tokens, address: string): Promise<boolean> {
+  const [ip, device] = [await c.ipHash(), await c.deviceHash()];
   // Identificativo sempre nuovo: uno piantato in anticipo nel browser non diventa mai valido.
   const id = randomToken(), idHash = await sha256(id), alert = randomToken();
   const opened = await c.db.rpc<{ ok: boolean; notify?: boolean }>("gw_login_ok", {
-    p_attempt: gate.attempt, p_user: result.userId, p_id_hash: idHash, ...await c.sealed(result, idHash),
+    p_attempt: attempt, p_user: result.userId, p_id_hash: idHash, ...await c.sealed(result, idHash),
     p_ip: ip, p_device: device, p_ua: c.userAgent, p_alert_hash: await sha256(alert),
   });
-  if (!opened.ok) return loginPage(c, WRONG, 401, address);
+  if (!opened.ok) return false;
   if (opened.notify) await sendAlert(c, "new_device", result.userId, address, alert);
   c.setSession(id);
-  return redirect("/");
+  return true;
+}
+
+/**
+ * Dal link nell'email dritti nell'app. Passa dagli stessi controlli di un
+ * accesso normale (blocchi, sospensioni); se qualcosa non va, la password o la
+ * conferma restano valide e si entra dalla pagina di accesso.
+ */
+async function enter(c: Context, user: string, otherwise: string, tokens: (address: string) => Promise<Tokens | string>): Promise<Response> {
+  try {
+    const owner = await c.db.rpc<{ email: string } | null>("gw_user_by_id", { p_user: user });
+    if (owner) {
+      const gate = await c.db.rpc<{ allowed: boolean; attempt?: number }>("gw_login_begin", {
+        p_email: owner.email, p_email_hash: await c.vault.tag("email", owner.email), p_ip: await c.ipHash(), p_device: await c.deviceHash(),
+      });
+      const result = gate.allowed ? await tokens(owner.email) : "";
+      if (typeof result !== "string" && await openSession(c, gate.attempt, result, owner.email)) return redirect("/");
+    }
+  } catch (failure) {
+    console.error("ingresso dal link:", String(failure));
+  }
+  return redirect(otherwise);
 }
 
 async function sendAlert(c: Context, kind: "failed_logins" | "new_device", user: string, to: string, alert: string): Promise<void> {
@@ -180,14 +207,15 @@ export async function signup(c: Context, form: Form): Promise<Response> {
     await c.db.rpc("gw_terms_accepted", { p_user: created, p_version: TERMS_VERSION });
     mailTo(c, address, mails.confirm(c.config, await oneTimeToken(c, created, "confirm")));
   }
-  return page("Controlla la posta", html`<p>Se l'indirizzo è corretto, fra poco ricevi un'email con il link per continuare.</p>`);
+  return page("Controlla la posta", html`<p>Se l'indirizzo è corretto, fra poco ricevi un'email con il link per entrare.</p><p class="hint">Non la trovi? Guarda nello spam e segnala «Non è spam».</p>`);
 }
 
 // I link nelle email aprono una pagina con un pulsante e non agiscono da soli:
 // i filtri antispam li visitano in automatico, e risponderebbero al posto tuo.
 
-const expired = (): Response => page("Link non valido", html`<p>Il link è scaduto o è già stato usato.</p>
-<p><a class="button" href="/password-dimenticata">Chiedi un nuovo link</a></p>`, 410);
+const expired = (): Response => page("Link non valido", html`<p>È scaduto, è già stato usato, oppure ne hai chiesto uno più recente: funziona solo l'ultimo.</p>
+<p>Se avevi già confermato, ti basta accedere. Se manca la conferma, accedendo ricevi un link nuovo.</p>
+<div class="row"><a class="button" href="/accedi">Accedi</a></div><p><a href="/password-dimenticata">Non ricordo la password</a></p>`, 410);
 
 async function linkToken(value: string | null | undefined): Promise<string | null> {
   return isToken(value) ? sha256(value) : null;
@@ -197,7 +225,7 @@ export async function confirmPage(c: Context): Promise<Response> {
   const value = c.url.searchParams.get("t"), hash = await linkToken(value);
   if (!hash || !await c.db.rpc<boolean>("gw_token_valid", { p_token_hash: hash, p_purpose: "confirm" })) return expired();
   return page("Conferma la tua email", html`<form method="post" action="/conferma">${token(await c.csrf())}
-<input type="hidden" name="t" value="${value}"><button>Conferma e attiva l'account</button></form>`);
+<input type="hidden" name="t" value="${value}"><button>Conferma ed entra nell'app</button></form>`);
 }
 
 export async function confirm(c: Context, form: Form): Promise<Response> {
@@ -205,7 +233,7 @@ export async function confirm(c: Context, form: Form): Promise<Response> {
   const user = hash && await c.db.rpc<string | null>("gw_token_claim", { p_token_hash: hash, p_purpose: "confirm" });
   if (!user) return expired();
   await c.db.updateUser(user, { email_confirm: true });
-  return redirect("/accedi?m=confermata");
+  return enter(c, user, "/accedi?m=confermata", (address) => c.db.signInConfirmed(address));
 }
 
 // --- Password dimenticata --------------------------------------------------
@@ -224,7 +252,7 @@ export async function forgot(c: Context, form: Form): Promise<Response> {
     const user = await c.db.rpc<{ id: string } | null>("gw_user_by_email", { p_email: address });
     if (user) mailTo(c, address, mails.reset(c.config, await oneTimeToken(c, user.id, "reset")));
   })(), c.config.production ? 600 : 0);
-  return page("Controlla la posta", html`<p>Se esiste un account con questo indirizzo, fra poco ricevi il link. Vale 30 minuti e una volta sola.</p>`);
+  return page("Controlla la posta", html`<p>Se esiste un account con questo indirizzo, fra poco ricevi il link. Vale 30 minuti e una volta sola.</p><p class="hint">Funziona solo l'ultimo link chiesto, e se ne possono chiedere 3 all'ora. Guarda anche nello spam.</p>`);
 }
 
 export async function resetPage(c: Context, problem?: string, value = c.url.searchParams.get("t")): Promise<Response> {
@@ -233,7 +261,7 @@ export async function resetPage(c: Context, problem?: string, value = c.url.sear
   return page("Scegli una nuova password", html`${error(problem)}<form method="post" action="/reimposta">${token(await c.csrf())}
 <input type="hidden" name="t" value="${value}">
 <label for="password">Nuova password</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="200">
-<p class="hint">Almeno 12 caratteri. Verrai scollegato da tutti i dispositivi.</p><button>Cambia password</button></form>`, problem ? 400 : 200);
+<p class="hint">Almeno 12 caratteri. Verrai scollegato da tutti gli altri dispositivi.</p><button>Cambia password ed entra</button></form>`, problem ? 400 : 200);
 }
 
 export async function reset(c: Context, form: Form): Promise<Response> {
@@ -262,7 +290,7 @@ export async function reset(c: Context, form: Form): Promise<Response> {
   const owner = await c.db.rpc<{ email: string } | null>("gw_user_by_id", { p_user: user });
   if (owner) mailTo(c, owner.email, mails.changed(c.config));
   c.clearSession();
-  return redirect("/accedi?m=password");
+  return enter(c, user, "/accedi?m=password", (address) => c.db.signIn(address, password, c.ip));
 }
 
 // --- "Stai provando ad accedere?" -----------------------------------------
