@@ -25,7 +25,7 @@ export async function addComment(c: Context): Promise<Response> {
     method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify({ spot_id: uuid(input.spot_id), user_id: session.user_id, body }),
   }, await c.accessToken(session));
-  if (res.status === 403) throw new HttpError(403, "Per commentare serve l'accesso base.");
+  if (res.status === 403) throw new HttpError(403, "Non puoi commentare con questo account.");
   if (!res.ok) throw new HttpError(res.status === 409 ? 404 : 400, "Commento non salvato.");
   return json({ ok: true }, 201);
 }

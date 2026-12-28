@@ -15,7 +15,6 @@ insert into auth.users (id, email, raw_user_meta_data) values
 update public.profiles set role = 'admin' where username = 'capo';
 insert into public.ratings (user_id, spot_id, stars) values ('00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), 7);
 insert into public.reports (reporter_id, reason) values ('00000000-0000-0000-0000-0000000000a1', 'x');
-insert into public.entitlements (user_id, entitlement, active) select id, e, true from public.profiles, unnest(array['base_099', 'chat_499']) e;
 insert into public.blocked_users values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b2');
 insert into public.shop_products values ('p', 'Prova', 500, 'EUR', true);
 insert into public.shop_orders (user_id, product_id, amount_cents, currency) values ('00000000-0000-0000-0000-0000000000a1', 'p', 500, 'EUR');

@@ -246,8 +246,6 @@ test("ognuno vede solo le proprie cose, anche chiedendo quelle altrui per nome",
   assert.deepEqual(await (await b.go("GET", `/api/db/profiles?id=eq.${ida}`)).json(), []);
   assert.ok(!(await (await b.go("GET", "/account")).text()).includes("solo di anna"));
   for (const t of ["ratings", "profiles", "messages", "shop_orders"]) assert.equal((await anon.go("GET", `/api/db/${t}`)).status, 401, t);
-  await h.pool.query("delete from public.entitlements where user_id = $1", [ida]);
-  assert.equal((await a.api("POST", "/api/comments", { spot_id: spot, body: "senza accesso base" })).status, 403);
   assert.equal((await b.go("GET", "/api/db/auth_users")).status, 404);
   assert.equal((await b.api("PATCH", "/api/db/profiles?username=eq.bruno", { role: "admin" })).status, 403, "nessuno si promuove admin");
   assert.equal((await b.who())!.role, "user");
@@ -368,6 +366,18 @@ test("il token scaduto si rinnova sul server; se il rinnovo è revocato si esce"
   await h.pool.query("update pk_private.sessions set access_exp = now() where user_id = $1", [id]);
   assert.equal((await b.go("GET", "/account")).status, 401);
   assert.equal(await b.who(), null);
+});
+
+test("utente cancellato: fuori subito, anche se era collegato", async () => {
+  const one = await h.user("cancellato1@example.test", PW, "cancellato1"), two = await h.user("cancellato2@example.test", PW, "cancellato2");
+  const a = new Browser(h), b = new Browser(h);
+  await a.login("cancellato1@example.test", PW); await b.login("cancellato2@example.test", PW);
+  assert.ok(await a.who() && await b.who());
+  await h.pool.query("delete from auth.users where id = $1", [one]);
+  await h.pool.query("delete from public.profiles where id = $1", [two]);
+  assert.equal(await a.who(), null, "cancellato da Authentication");
+  assert.equal(await b.who(), null, "cancellato solo dalla tabella profiles");
+  assert.equal((await b.login("cancellato2@example.test", PW)).status, 401);
 });
 
 test("uscita e «scollega gli altri»", async () => {
