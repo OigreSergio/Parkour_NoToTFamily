@@ -45,7 +45,7 @@ export class Harness {
     this.pool = new pg.Pool({ database: name, max: 20 });
     this.pool.on("error", () => {});
     await this.pool.query("create extension pgcrypto");
-    for (const f of ["../../supabase/tests/rls/00_supabase_stub.sql", "../../supabase/tests/rls/10_schema_produzione.sql", "../../supabase/migrations/0012_accesso_sicuro.sql", "../../supabase/migrations/0013_schema_reale.sql", "../../supabase/migrations/0014_spot_del_mondo.sql", "../../supabase/migrations/0015_lancio_gratuito.sql"]) {
+    for (const f of ["../../supabase/tests/rls/00_supabase_stub.sql", "../../supabase/tests/rls/10_schema_produzione.sql", "../../supabase/migrations/0012_accesso_sicuro.sql", "../../supabase/migrations/0013_schema_reale.sql", "../../supabase/migrations/0014_spot_del_mondo.sql", "../../supabase/migrations/0015_lancio_gratuito.sql", "../../supabase/migrations/0016_app.sql"]) {
       await this.pool.query(readFileSync(path(f), "utf8"));
     }
 
@@ -153,39 +153,59 @@ export class Harness {
       if (!f) return send(404, {});
       res.writeHead(200); res.end(f); return;
     }
-    if (url.pathname.startsWith("/rest/v1/")) return this.rest(url, req.method!, body, service, auth, send);
+    if (url.pathname.startsWith("/rest/v1/")) return this.rest(url, req.method!, body, service, auth, send, (req.headers.accept ?? "").includes("pgrst.object"));
     send(404, {});
   }
   breached = new Map<string, string>();
 
   /** Il sottoinsieme di PostgREST che serve, con i ruoli veri del database. */
-  private async rest(url: URL, method: string, body: () => any, service: boolean, auth: string | undefined, send: (s: number, d?: unknown) => void): Promise<void> {
+  private async rest(url: URL, method: string, body: () => any, service: boolean, auth: string | undefined, send: (s: number, d?: unknown) => void, one = false): Promise<void> {
     const claims = auth ? Buffer.from(auth.split(".")[1]!, "base64url").toString() : "{}";
     const db = await this.pool.connect();
     try {
       await db.query("begin");
       await db.query("select set_config('request.jwt.claims', $1, true)", [claims]);
       await db.query(`set local role ${service ? "service_role" : auth ? "authenticated" : "anon"}`);
-      const id = (s: string) => { if (!/^[a-z_]+$/.test(s)) throw new Error("nome"); return `"${s}"`; };
+      const id = (s: string) => { if (!/^[a-z_][a-z0-9_]*$/.test(s)) throw new Error("nome"); return `"${s}"`; };
       const name = url.pathname.slice(9);
       let out: unknown;
       if (name.startsWith("rpc/")) {
-        const args = Object.entries(body());
-        const r = await db.query(`select to_jsonb(public.${id(name.slice(4))}(${args.map(([k], i) => `${id(k)} => $${i + 1}`).join(", ")})) as v`, args.map(([, v]) => v));
-        out = r.rows[0]?.v ?? null;
+        const args = Object.entries(body()), fn = name.slice(4);
+        const call = `public.${id(fn)}(${args.map(([k], i) => `${id(k)} => $${i + 1}`).join(", ")})`;
+        // PostgREST restituisce un elenco per le funzioni che danno più righe.
+        const set = (await db.query("select proretset from pg_proc where proname = $1", [fn])).rows[0]?.proretset;
+        out = set ? (await db.query(`select * from ${call}`, args.map(([, v]) => v))).rows : (await db.query(`select to_jsonb(${call}) as v`, args.map(([, v]) => v))).rows[0]?.v ?? null;
       } else {
-        const where: string[] = [], values: unknown[] = [];
-        for (const [k, v] of url.searchParams) if (!["select", "order", "limit"].includes(k)) { values.push(v.replace(/^eq\./, "")); where.push(`${id(k)}::text = $${values.length}`); }
-        const cond = where.length ? ` where ${where.join(" and ")}` : "";
-        if (method === "GET") {
-          const cols = (url.searchParams.get("select") ?? "*").split(",").map((c) => c === "*" ? "*" : id(c)).join(", ");
-          out = (await db.query(`select ${cols} from public.${id(name)}${cond}`, values)).rows;
-        } else if (method === "DELETE") { await db.query(`delete from public.${id(name)}${cond}`, values); }
-        else {
-          const e = Object.entries(body());
-          if (method === "POST") await db.query(`insert into public.${id(name)} (${e.map(([k]) => id(k)).join(", ")}) values (${e.map((_, i) => `$${i + 1}`).join(", ")})`, e.map(([, v]) => v));
-          else await db.query(`update public.${id(name)} set ${e.map(([k], i) => `${id(k)} = $${values.length + i + 1}`).join(", ")}${cond}`, [...values, ...e.map(([, v]) => v)]);
+        const p = url.searchParams, where: string[] = [], values: unknown[] = [], t = `public.${id(name)}`;
+        for (const [k, v] of p) {
+          if (["select", "order", "limit", "offset", "on_conflict", "columns"].includes(k)) continue;
+          if (v.startsWith("in.")) { values.push(v.slice(4, -1).split(",").map((x) => x.replace(/^"|"$/g, ""))); where.push(`${id(k)}::text = any($${values.length})`); }
+          else { values.push(v.replace(/^eq\./, "")); where.push(`${id(k)}::text = $${values.length}`); }
         }
+        const cond = where.length ? ` where ${where.join(" and ")}` : "";
+        const cols = (p.get("select") ?? "*").replace(/\s/g, "").split(/,(?![^(]*\))/).map((c) => {
+          const nested = /^([a-z_]+)(?:!inner)?\((.*)\)$/.exec(c);
+          if (!nested) return c === "*" ? "*" : id(c);
+          const [, rel = "", sub = ""] = nested, inner = sub.split(",").map(id).join(", ");
+          // Solo i collegamenti che l'app usa davvero.
+          const link = ({ spot_photos: "r.spot_id = t.id", chat_members: "r.chat_id = t.id", chats: "r.id = t.chat_id" } as Record<string, string>)[rel];
+          if (!link) throw new Error(`collegamento sconosciuto: ${rel}`);
+          return `(select coalesce(jsonb_agg(x), '[]') from (select ${inner} from public.${id(rel)} r where ${link}) x) as ${id(rel)}`;
+        }).join(", ");
+        const order = p.get("order"), tail = `${order ? ` order by ${order.split(",").map((o) => { const [k = "", dir] = o.split("."); return `${id(k)} ${dir === "desc" ? "desc" : "asc"}`; }).join(", ")}` : ""} limit ${Math.min(Number(p.get("limit") ?? 1000), 1000)} offset ${Number(p.get("offset") ?? 0)}`;
+        if (method === "GET") out = (await db.query(`select ${cols} from ${t} t${cond.replace("where", "where")}${tail}`, values)).rows;
+        else if (method === "DELETE") await db.query(`delete from ${t}${cond}`, values);
+        else if (method === "PATCH") {
+          const e = Object.entries(body());
+          await db.query(`update ${t} set ${e.map(([k], i) => `${id(k)} = $${values.length + i + 1}`).join(", ")}${cond}`, [...values, ...e.map(([, v]) => v)]);
+        } else {
+          const data = body(), rows = (Array.isArray(data) ? data : [data]) as Record<string, unknown>[], keys = Object.keys(rows[0]!), args: unknown[] = [];
+          const lines = rows.map((r) => `(${keys.map((k) => { args.push(r[k]); return `$${args.length}`; }).join(", ")})`).join(", ");
+          const conflict = p.get("on_conflict");
+          const res = await db.query(`insert into ${t} as t (${keys.map(id).join(", ")}) values ${lines}${conflict ? ` on conflict (${conflict.split(",").map(id).join(", ")}) do update set ${keys.map((k) => `${id(k)} = excluded.${id(k)}`).join(", ")}` : ""}${p.has("select") ? ` returning ${cols}` : ""}`, args);
+          if (p.has("select")) out = res.rows;
+        }
+        if (one) { if ((out as unknown[]).length !== 1) { await db.query("rollback"); return send(406, { code: "PGRST116", message: "righe" }); } out = (out as unknown[])[0]; }
       }
       await db.query("commit");
       send(method === "POST" && !name.startsWith("rpc/") ? 201 : 200, out);

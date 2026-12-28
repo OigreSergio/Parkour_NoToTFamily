@@ -15,11 +15,12 @@ const PAGES: Record<string, (c: Context) => Promise<Response>> = {
   "/reimposta": (c) => auth.resetPage(c), "/conferma": auth.confirmPage, "/sicurezza/accesso": auth.alertPage,
   "/account": account.accountPage, "/admin": account.adminPage,
   "/api/session": api.sessionInfo, "/api/comments": api.listComments, "/api/products": api.products,
+  "/api/people": api.people, "/api/chat-names": api.chatNames,
 };
 const FORMS: Record<string, (c: Context, form: Form) => Promise<Response>> = {
   "/accedi": auth.login, "/registrati": auth.signup, "/password-dimenticata": auth.forgot, "/reimposta": auth.reset,
   "/conferma": auth.confirm, "/sicurezza/accesso": auth.alertAnswer, "/esci": auth.logout,
-  "/account/sessioni": account.closeOthers, "/admin/ordini": account.decideOrder,
+  "/account/sessioni": account.closeOthers, "/admin/ordini": account.decideOrder, "/admin/spot": account.decideSpot, "/admin/segnalazioni": account.decideReport,
 };
 const POSTS: Record<string, (c: Context) => Promise<Response>> = {
   "/api/comments": api.addComment, "/api/uploads": api.upload, "/api/orders": api.createOrder,
@@ -113,6 +114,6 @@ export default {
 
   async scheduled(_event: unknown, env: Env): Promise<void> {
     const { config } = await setup(env);
-    await new Supabase(config).rpc("gw_cleanup", {});
+    await new Supabase(config).rpc("gw_maintenance", {});
   },
 };

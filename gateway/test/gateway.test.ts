@@ -16,7 +16,7 @@ const tokenOf = (link: string) => new URL(link, h.origin).searchParams.get("t")!
 
 test("registrazione: conferma via email, password salvata solo come hash", async () => {
   const b = new Browser(h);
-  assert.equal((await b.post("/registrati", { name: "Nuovo Utente", email: "nuovo@example.test", password: PW })).status, 200);
+  assert.equal((await b.post("/registrati", { name: "Nuovo Utente", email: "nuovo@example.test", password: PW, birth: "1995-05-01" })).status, 200);
   const { rows: [u] } = await h.pool.query("select * from auth.users where email = 'nuovo@example.test'");
   assert.match(u.encrypted_password, /^\$2[aby]\$/);
   assert.equal((await b.login("nuovo@example.test", PW)).status, 403, "senza conferma non si entra");
@@ -25,7 +25,7 @@ test("registrazione: conferma via email, password salvata solo come hash", async
   await b.go("GET", link);
   assert.equal(await count("select count(*) from auth.users where email = 'nuovo@example.test' and email_confirmed_at is not null"), 0, "aprire il link non basta: i filtri antispam li aprono da soli");
   assert.equal((await b.post("/conferma", { t: tokenOf(link) })).status, 303);
-  assert.equal((await b.login("nuovo@example.test", PW)).headers.get("Location"), "/account");
+  assert.equal((await b.login("nuovo@example.test", PW)).headers.get("Location"), "/");
   // Nessuna colonna di nessuna tabella contiene la password in chiaro
   const { rows } = await h.pool.query("select table_schema s, table_name t from information_schema.tables where table_schema in ('public','auth','pk_private') and table_type = 'BASE TABLE'");
   for (const { s, t } of rows) assert.equal(await count(`select count(*) from "${s}"."${t}" x where to_jsonb(x)::text like $1`, [`%${PW}%`]), 0, `${s}.${t}`);
@@ -41,15 +41,18 @@ test("registrazione: controlli sul server, senza quelli del browser", async () =
     [{ name: "Va Bene", email: "x@example.test", password: "password-rubata-99" }, "password già rubata"],
     [{ name: "<script>alert(1)</script>", email: "x@example.test", password: PW }, "nome con markup"],
     [{ name: "Va Bene", email: "non-una-email", password: PW }, "email non valida"],
-  ] as const) assert.equal((await b.post("/registrati", fields)).status, 400, why);
+    [{ name: "Va Bene", email: "x@example.test", password: PW, birth: "2015-01-01" }, "meno di 16 anni"],
+    [{ name: "Va Bene", email: "x@example.test", password: PW, birth: "2001-02-30" }, "data inesistente"],
+    [{ name: "Va Bene", email: "x@example.test", password: PW, birth: "" }, "data mancante"],
+  ] as [Record<string, string>, string][]) assert.equal((await b.post("/registrati", { birth: "1995-05-01", ...fields })).status, 400, why);
   assert.equal(await count("select count(*) from auth.users where email = 'x@example.test'"), 0);
 });
 
 test("un'email già registrata non si distingue da una nuova", async () => {
   await h.user("esiste@example.test", PW, "esiste");
   const b = new Browser(h);
-  const a1 = await b.post("/registrati", { name: "Prova Uno", email: "esiste@example.test", password: PW });
-  const a2 = await b.post("/registrati", { name: "Prova Uno", email: "mai-vista@example.test", password: PW });
+  const a1 = await b.post("/registrati", { name: "Prova Uno", email: "esiste@example.test", password: PW, birth: "1995-05-01" });
+  const a2 = await b.post("/registrati", { name: "Prova Uno", email: "mai-vista@example.test", password: PW, birth: "1995-05-01" });
   assert.deepEqual([a1.status, await a1.text()], [a2.status, await a2.text()]);
   const f1 = await b.post("/password-dimenticata", { email: "esiste@example.test" }), f2 = await b.post("/password-dimenticata", { email: "nessuno@example.test" });
   assert.deepEqual([f1.status, await f1.text()], [f2.status, await f2.text()]);
@@ -228,8 +231,8 @@ test("SQL injection: i valori restano valori", async () => {
   const evil = "a'); drop table public.profiles; --@example.test";
   assert.equal((await b.login(evil, PW)).status, 400);
   assert.equal((await b.login("a@example.test", "' or '1'='1")).status, 401);
-  assert.equal((await b.go("GET", `/api/comments?spot=${encodeURIComponent("' or 1=1 --")}`)).status, 400);
   await h.user("sql@example.test", PW, "sql"); await b.login("sql@example.test", PW);
+  assert.equal((await b.go("GET", `/api/comments?spot=${encodeURIComponent("' or 1=1 --")}`)).status, 400);
   await b.api("POST", "/api/comments", { spot_id: spot, body: "'); delete from public.spots; --" });
   assert.equal((await b.api("POST", "/api/orders", { product_id: "x' or true --" })).status, 404);
   assert.ok(await count("select count(*) from public.spots") > 0 && await count("select count(*) from public.profiles") > 0);
@@ -392,4 +395,50 @@ test("uscita e «scollega gli altri»", async () => {
 
 test("la chiave segreta va solo alle funzioni del server, mai alle tabelle degli utenti", () => {
   for (const s of h.seen.filter((x) => x.path.startsWith("/rest/v1/") && !x.path.startsWith("/rest/v1/rpc/gw_"))) assert.match(s.apikey!, /^sb_publishable_/, s.path);
+});
+
+test("app: mappa solo con account e presa d'atto, chat fra due persone, proposta di uno spot", async () => {
+  const ida = await h.user("ada@example.test", PW, "Ada Rossi"), idb = await h.user("ben@example.test", PW, "Ben"), boss = await h.user("mod@example.test", PW, "mod", "admin");
+  const a = new Browser(h), b = new Browser(h), m = new Browser(h), anon = new Browser(h);
+  for (const [x, e] of [[a, "ada"], [b, "ben"], [m, "mod"]] as const) await x.login(`${e}@example.test`, PW);
+  const list = async (x: Browser, url: string) => await (await x.go("GET", url)).json() as Record<string, any>[];
+  for (const p of ["/api/db/spots", "/api/db/videos", "/api/people?q=ada", "/api/chat-names", `/api/comments?spot=${spot}`]) assert.equal((await anon.go("GET", p)).status, 401, p);
+
+  assert.deepEqual(await list(a, "/api/db/spots?select=id"), [], "prima della presa d'atto");
+  assert.equal((await a.api("POST", "/api/db/safety_acknowledgements", { user_id: idb, version: "v1", text_sha256: "x" })).status, 403, "non a nome di un altro");
+  assert.equal((await a.api("POST", "/api/db/safety_acknowledgements", { user_id: ida, version: "v1", text_sha256: "x" })).status, 201);
+  assert.ok((await list(a, "/api/db/spots?select=id,name,spot_photos(url)")).length > 0);
+  const again = await a.api("POST", "/api/db/safety_acknowledgements", { user_id: ida, version: "v1", text_sha256: "x" });
+  assert.deepEqual([again.status, ((await again.json()) as { code: string }).code], [400, "23505"]);
+
+  assert.deepEqual((await list(a, "/api/people?q=ben")).map((p) => p.name), ["Ben"]);
+  assert.deepEqual(await list(a, "/api/people?q=en"), [], "né per pezzi di nome, né sotto le tre lettere");
+  const chat = await (await a.api("POST", "/api/db/chats?select=id", { is_group: false, created_by: ida }, { Accept: "application/vnd.pgrst.object+json", Prefer: "return=representation" })).json() as { id: string };
+  assert.equal((await a.api("POST", "/api/db/chat_members", [{ chat_id: chat.id, user_id: ida }, { chat_id: chat.id, user_id: idb }])).status, 201);
+  assert.equal((await a.api("POST", "/api/db/messages", { chat_id: chat.id, sender_id: ida, body: "ciao" })).status, 201);
+  assert.equal((await a.api("POST", "/api/db/messages", { chat_id: chat.id, sender_id: idb, body: "falso" })).status, 403);
+  assert.deepEqual((await list(b, `/api/db/messages?chat_id=eq.${chat.id}`)).map((x) => x.body), ["ciao"]);
+  assert.deepEqual((await list(b, "/api/chat-names")).map((x) => x.name).sort(), ["Ada Rossi", "Ben"]);
+  assert.deepEqual(await list(m, "/api/db/messages"), [], "l'admin non legge le chat");
+  await b.api("POST", "/api/db/blocked_users?on_conflict=blocker_id,blocked_id", { blocker_id: idb, blocked_id: ida });
+  assert.equal((await a.api("POST", "/api/db/messages", { chat_id: chat.id, sender_id: ida, body: "ancora" })).status, 403, "bloccato");
+  assert.deepEqual(await list(a, "/api/people?q=ben"), [], "chi mi ha bloccato non si trova");
+
+  assert.equal((await a.api("POST", "/api/db/spots", { name: "Mio", lat: 1, lng: 2, status: "verified", author_id: ida })).status, 403);
+  assert.equal((await a.api("POST", "/api/db/spots", { name: "<b>Mio</b>", lat: 1, lng: 2, status: "pending", author_id: ida })).status, 201);
+  const page = await (await m.go("GET", "/admin")).text();
+  assert.ok(page.includes("&#60;b&#62;Mio"));
+  const [mine] = await list(a, "/api/db/spots?status=eq.pending");
+  assert.equal((await a.post("/admin/spot", { id: mine!.id, s: "ok" })).status, 404);
+  assert.equal((await m.post("/admin/spot", { id: mine!.id, s: "no" })).status, 400, "senza motivo");
+  assert.equal((await m.post("/admin/spot", { id: mine!.id, s: "no", reason: "doppione" })).status, 303);
+  assert.equal((await list(a, "/api/db/moderation_notices"))[0]!.reason, "doppione");
+
+  await h.pool.query("update public.profiles set suspended_until = now() + interval '1 day' where id = $1", [idb]);
+  assert.equal((await b.api("PATCH", `/api/db/profiles?id=eq.${idb}`, { suspended_until: null })).status, 403, "nessuno si toglie la sospensione");
+  await h.pool.query("update public.profiles set deletion_requested_at = now() - interval '31 days' where id = $1", [ida]);
+  await h.pool.query("select public.gw_maintenance()");
+  assert.equal(await count("select count(*) from auth.users where id = $1", [ida]), 0);
+  assert.equal(await count("select count(*) from public.messages where body = 'ciao' and sender_id is null"), 1, "il messaggio resta, senza autore");
+  assert.ok(boss);
 });

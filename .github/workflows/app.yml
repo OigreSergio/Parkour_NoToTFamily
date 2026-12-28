@@ -1,0 +1,42 @@
+name: App
+
+# Compila l'app esattamente come fa Cloudflare, dopo averla controllata.
+on:
+  push:
+    paths: ["mobile/**", "gateway/scripts/**", "supabase/migrations/0016_app.sql", ".github/workflows/app.yml"]
+  pull_request:
+    paths: ["mobile/**", "gateway/scripts/**", "supabase/migrations/0016_app.sql", ".github/workflows/app.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.5"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+        working-directory: mobile
+      - run: flutter analyze
+        working-directory: mobile
+      - run: flutter test
+        working-directory: mobile
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: bash gateway/scripts/build_app.sh
+      - run: npm run check-public
+        working-directory: gateway
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-web
+          path: |
+            gateway/public
+            mobile/pubspec.lock
+          retention-days: 3

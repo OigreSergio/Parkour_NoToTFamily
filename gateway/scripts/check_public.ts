@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 const root = process.argv[2] ?? fileURLToPath(new URL("../public", import.meta.url));
 const ALLOWED = /\.(html|css|js|mjs|wasm|json|png|jpe?g|webp|svg|ico|ttf|otf|woff2?|txt|xml|webmanifest|frag|bin)$/;
 const EXACT = new Set(["_headers", "_redirects", "assets/NOTICES"]);
+/** I testi legali, che l'app e la pagina di iscrizione mostrano. */
+const LEGAL = /^assets\/assets\/legal\/[a-z0-9_-]+\.md$/;
 const FORBIDDEN_NAME = /(^|\/)(\.|node_modules\/)|backup|dump|admin-inviti|\.(map|symbols|sql|env|pem|key|log|bak|zip)$|package(-lock)?\.json$/i;
 const SECRETS: [string, RegExp][] = [
   ["chiave segreta Supabase", /sb_secret_[A-Za-z0-9_-]{16,}/],
@@ -25,7 +27,7 @@ const walk = (dir: string): void => {
     const full = join(dir, entry.name), name = relative(root, full).replaceAll("\\", "/");
     if (entry.isDirectory()) { walk(full); continue; }
     if (!entry.isFile()) { problems.push(`${name}: collegamento o file speciale`); continue; }
-    if (FORBIDDEN_NAME.test(name) || !(ALLOWED.test(name) || EXACT.has(name))) problems.push(`${name}: file non ammesso nel sito`);
+    if (FORBIDDEN_NAME.test(name) || !(ALLOWED.test(name) || EXACT.has(name) || LEGAL.test(name))) problems.push(`${name}: file non ammesso nel sito`);
     const body = readFileSync(full, "latin1");
     for (const [what, pattern] of SECRETS) if (pattern.test(body)) problems.push(`${name}: contiene ${what}`);
   }

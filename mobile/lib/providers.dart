@@ -1,167 +1,240 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:latlong2/latlong.dart';
 
-import 'models/onboarding.dart';
-import 'models/risk_notice.dart';
+import 'models/chat.dart';
+import 'models/profile.dart';
 import 'models/spot.dart';
 import 'models/video.dart';
-import 'repositories/auth_repository.dart';
-import 'repositories/legal_repository.dart';
-import 'repositories/onboarding_repository.dart';
+import 'repositories/account_repository.dart';
+import 'repositories/chat_repository.dart';
+import 'repositories/moderation_repository.dart';
+import 'repositories/safety_repository.dart';
 import 'repositories/spot_repository.dart';
 import 'repositories/video_repository.dart';
-import 'services/api_client.dart';
+import 'services/backend.dart';
 import 'services/location_service.dart';
-import 'services/session_store.dart';
+import 'services/spot_filter.dart';
+import 'services/safety_notice.dart';
 
-/// Backend HTTP client (disposed with the [ProviderScope]).
-final apiClientProvider = Provider<ApiClient>((ref) {
-  final client = ApiClient();
-  ref.onDispose(client.close);
-  return client;
+/// Il server, sullo stesso dominio da cui è stata aperta l'app.
+final backendProvider = Provider<Backend>((ref) => Backend(Uri.base.origin));
+
+// ---------------------------------------------------------------------------
+// Account
+// ---------------------------------------------------------------------------
+
+final accountRepositoryProvider = Provider<AccountRepository>(
+  (ref) => AccountRepository(ref.watch(backendProvider)),
+);
+
+/// Chi è collegato, ogni volta che cambia.
+///
+/// Tutto ciò che dipende dall'identità lo osserva, così un logout non lascia
+/// in giro dati dell'utente precedente.
+final authStateProvider = StreamProvider<PkUser?>(
+  (ref) => ref.watch(accountRepositoryProvider).authChanges,
+);
+
+/// C'è un account collegato?
+///
+/// I widget guardano questo, non il repository: così lo stato si aggiorna da
+/// solo, e nei test si sostituisce senza un server.
+final isSignedInProvider = Provider<bool>((ref) {
+  ref.watch(authStateProvider);
+  return ref.watch(accountRepositoryProvider).isSignedIn;
 });
 
-/// Spot data source.
+/// L'id dell'utente corrente, o null.
+final currentUserIdProvider = Provider<String?>((ref) {
+  ref.watch(authStateProvider);
+  return ref.watch(accountRepositoryProvider).currentUser?.id;
+});
+
+final currentProfileProvider = FutureProvider<Profile?>((ref) async {
+  ref.watch(authStateProvider);
+  return ref.watch(accountRepositoryProvider).currentProfile();
+});
+
+// ---------------------------------------------------------------------------
+// Gate di sicurezza
+// ---------------------------------------------------------------------------
+
+final safetyRepositoryProvider = Provider<SafetyRepository>(
+  (ref) => SafetyRepository(ref.watch(backendProvider)),
+);
+
+/// Il testo dell'avviso e il suo hash, caricati dagli asset.
+final safetyNoticeProvider = FutureProvider<SafetyNotice>(
+  (ref) => SafetyNotice.load(),
+);
+
+/// L'utente ha accettato la versione corrente dell'avviso?
+final safetyAcceptedProvider = FutureProvider<bool>((ref) async {
+  ref.watch(authStateProvider);
+  return ref.watch(safetyRepositoryProvider).hasAccepted();
+});
+
+/// L'utente ha rifiutato in questa sessione.
+///
+/// Volutamente non persistito: chi rifiuta non lascia una traccia in più, e al
+/// prossimo avvio l'avviso ricompare. Un rifiuto non è una preferenza da
+/// ricordare, è l'assenza di un'accettazione.
+final safetyDeclinedProvider = StateProvider<bool>((ref) => false);
+
+// ---------------------------------------------------------------------------
+// Spot
+// ---------------------------------------------------------------------------
+
 final spotRepositoryProvider = Provider<SpotRepository>(
-  (ref) => SpotRepository(ref.watch(apiClientProvider)),
+  (ref) => SpotRepository(ref.watch(backendProvider)),
 );
 
-/// Device location helper.
-final locationServiceProvider =
-    Provider<LocationService>((ref) => const LocationService());
-
-/// The map / search centre — the user's GPS position, or a fallback.
-final currentLocationProvider = FutureProvider<LatLng>(
-  (ref) => ref.watch(locationServiceProvider).currentLatLng(),
+final spotWriteRepositoryProvider = Provider<SpotWriteRepository>(
+  (ref) => SpotWriteRepository(ref.watch(backendProvider)),
 );
 
-/// Verified spots near the current location.
+final locationServiceProvider = Provider<LocationService>(
+  (ref) => const LocationService(),
+);
+
+/// La posizione del dispositivo, **su richiesta esplicita**.
+///
+/// `autoDispose` di proposito: la posizione non resta in memoria dopo l'uso.
+/// Chiederla di nuovo significa una nuova lettura, non un valore riesumato da
+/// una cache — coerente con l'informativa, che dichiara conservazione «nessuna».
+///
+/// Nessun provider la osserva all'avvio: si legge solo quando l'utente tocca
+/// «dove sono» o «percorso».
+final locationRequestProvider = FutureProvider.autoDispose<LocationResult>(
+  (ref) => ref.watch(locationServiceProvider).request(),
+);
+
+/// Filtri attivi sulla mappa e sulla lista.
+final spotFilterProvider = NotifierProvider<SpotFilterNotifier, SpotFilter>(
+  SpotFilterNotifier.new,
+);
+
+/// Gli spot da mostrare.
+///
+/// Torna una lista vuota finché l'avviso di sicurezza non è accettato. Non è
+/// solo cortesia dell'interfaccia: la policy RESTRICTIVE sulla tabella `spots`
+/// li nega comunque lato server, e questo evita una chiamata che tornerebbe
+/// vuota per forza.
 final spotsProvider = FutureProvider<List<Spot>>((ref) async {
-  final center = await ref.watch(currentLocationProvider.future);
-  return ref.watch(spotRepositoryProvider).fetchSpots(
-        lat: center.latitude,
-        lng: center.longitude,
-      );
+  final accepted = await ref.watch(safetyAcceptedProvider.future);
+  if (!accepted) return const [];
+
+  return ref.watch(spotRepositoryProvider).fetchAll();
 });
 
-/// Tutorial video data source.
-final videoRepositoryProvider = Provider<VideoRepository>(
-  (ref) => VideoRepository(ref.watch(apiClientProvider)),
+// ---------------------------------------------------------------------------
+// Moderazione
+// ---------------------------------------------------------------------------
+
+final moderationRepositoryProvider = Provider<ModerationRepository>(
+  (ref) => ModerationRepository(ref.watch(backendProvider)),
 );
 
-/// All tutorial videos. The backend marks premium ones as `locked` for
-/// viewers without a subscription; beginner tutorials are open to everyone,
-/// including guests signed in without an email.
+/// Le motivazioni di moderazione che mi riguardano.
+///
+/// L'art. 17 DSA non chiede solo di motivare una decisione: chiede che la
+/// motivazione arrivi a chi la subisce. Sta nel profilo perché è lì che uno
+/// guarda quando si chiede perché la sua proposta è sparita.
+final myModerationNoticesProvider = FutureProvider<List<ModerationNotice>>((
+  ref,
+) async {
+  ref.watch(authStateProvider);
+  return ref.watch(moderationRepositoryProvider).myNotices();
+});
+
+// ---------------------------------------------------------------------------
+// Chat
+// ---------------------------------------------------------------------------
+
+final chatRepositoryProvider = Provider<ChatRepository>(
+  (ref) => ChatRepository(ref.watch(backendProvider)),
+);
+
+/// Le mie conversazioni, con l'ultimo messaggio di ciascuna.
+final myChatsProvider = FutureProvider<List<Chat>>((ref) async {
+  ref.watch(authStateProvider);
+  return ref.watch(chatRepositoryProvider).myChats();
+});
+
+/// I messaggi di una conversazione, aggiornati finché la stanza è aperta.
+///
+/// `autoDispose`: chiusa la stanza, le riletture si fermano.
+final chatMessagesProvider = StreamProvider.autoDispose
+    .family<List<ChatMessage>, String>(
+      (ref, chatId) => ref.watch(chatRepositoryProvider).watch(chatId),
+    );
+
+/// Chi ho bloccato.
+final blockedIdsProvider = FutureProvider<Set<String>>((ref) async {
+  ref.watch(authStateProvider);
+  return ref.watch(chatRepositoryProvider).blockedIds();
+});
+
+/// Ricerca di persone per nome, per aprire una conversazione.
+///
+/// Sotto i tre caratteri non cerca, e il server restituisce solo chi ha un nome
+/// che **inizia** così, al massimo dieci: serve a trovare qualcuno che si
+/// conosce, non a sfogliare l'elenco degli iscritti.
+final userSearchProvider = FutureProvider.autoDispose
+    .family<List<Profile>, String>((ref, query) async {
+      final q = query.trim();
+      if (q.length < 3) return const [];
+
+      final rows =
+          await ref
+                  .watch(backendProvider)
+                  .getJson('/api/people?q=${Uri.encodeQueryComponent(q)}')
+              as List<dynamic>;
+      final blocked = await ref.watch(blockedIdsProvider.future);
+
+      return rows
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (r) => Profile(
+              id: r['user_id'] as String,
+              username: r['name'] as String,
+            ),
+          )
+          .where((p) => !blocked.contains(p.id))
+          .toList(growable: false);
+    });
+
+// ---------------------------------------------------------------------------
+// Video
+// ---------------------------------------------------------------------------
+
+final videoRepositoryProvider = Provider<VideoRepository>(
+  (ref) => VideoRepository(ref.watch(backendProvider)),
+);
+
+/// Tutti i video. Il servizio è gratuito: nessun video è bloccato, nemmeno per
+/// chi non ha accettato il gate — guardarne uno non comporta rischi da segnalare.
 final tutorialsProvider = FutureProvider<List<TutorialVideo>>(
   (ref) => ref.watch(videoRepositoryProvider).fetchTutorials(),
 );
 
-/// IDs of the tricks the user marked as landed. Client-side stub (kept in
-/// memory) until the backend persists per-user progress — same pattern as
-/// spot likes.
+/// Il percorso «Inizia da qui».
+final starterPathProvider = FutureProvider<List<TutorialVideo>>(
+  (ref) => ref.watch(videoRepositoryProvider).starterPath(),
+);
+
+/// Trick segnati come "riusciti". Stub lato client finché il backend non
+/// persiste il progresso per utente.
 class LandedTricksNotifier extends StateNotifier<Set<String>> {
   LandedTricksNotifier() : super(const {});
 
   void toggle(String videoId) {
     final next = Set<String>.of(state);
-    if (!next.add(videoId)) {
-      next.remove(videoId);
-    }
+    if (!next.add(videoId)) next.remove(videoId);
     state = next;
   }
 }
 
 final landedTricksProvider =
     StateNotifierProvider<LandedTricksNotifier, Set<String>>(
-  (ref) => LandedTricksNotifier(),
-);
-
-/// Risk notices (`GET /api/v1/legal/documents`).
-final legalRepositoryProvider = Provider<LegalRepository>(
-  (ref) => LegalRepository(ref.watch(apiClientProvider)),
-);
-
-/// Notices accepted in this session.
-///
-/// Per session on purpose: the trigger for the spot and tutorial notices is
-/// "the first time, each time the app is opened". The durable record is the
-/// one the backend keeps in `legal_acceptances` — this is only what stops the
-/// same dialog from appearing on every tap.
-class AcceptedNoticesNotifier extends StateNotifier<Set<String>> {
-  AcceptedNoticesNotifier() : super(const {});
-
-  void accept(String noticeId) => state = {...state, noticeId};
-}
-
-final acceptedNoticesProvider =
-    StateNotifierProvider<AcceptedNoticesNotifier, Set<String>>(
-  (ref) => AcceptedNoticesNotifier(),
-);
-
-/// Credentials on the device.
-final sessionStoreProvider = Provider<SessionStore>((ref) => const SessionStore());
-
-final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => AuthRepository(
-    ref.watch(apiClientProvider),
-    ref.watch(sessionStoreProvider),
-  ),
-);
-
-final onboardingRepositoryProvider = Provider<OnboardingRepository>(
-  (ref) => OnboardingRepository(ref.watch(apiClientProvider)),
-);
-
-/// Who is signed in: `null` once we know nobody is.
-///
-/// Starts in [AsyncValue.loading] because the answer lives in the keychain: on
-/// launch the app tries the stored guest key before showing anything, so an
-/// anonymous member does not get asked to sign in again on every cold start.
-class AuthController extends StateNotifier<AsyncValue<AppSession?>> {
-  AuthController(this._repo) : super(const AsyncValue.loading()) {
-    restore();
-  }
-
-  final AuthRepository _repo;
-
-  Future<void> restore() async {
-    state = const AsyncValue.loading();
-    try {
-      state = AsyncValue.data(await _repo.resumeGuest());
-    } catch (error, stack) {
-      state = AsyncValue.error(error, stack);
-    }
-  }
-
-  /// Create an anonymous account. [accepted] is the notice that was shown.
-  Future<AppSession> signInAsGuest(List<RiskNotice> accepted) async {
-    final session = await _repo.signInAsGuest(accepted: accepted);
-    state = AsyncValue.data(session);
-    return session;
-  }
-
-  /// Note the step the server says comes next, without re-fetching the session.
-  void updateStep(String nextStep) {
-    final current = state.value;
-    if (current == null) return;
-    state = AsyncValue.data(
-      AppSession(
-        accessToken: current.accessToken,
-        refreshToken: current.refreshToken,
-        displayName: current.displayName,
-        isGuest: current.isGuest,
-        nextStep: nextStep,
-      ),
+      (ref) => LandedTricksNotifier(),
     );
-  }
-
-  Future<void> signOut() async {
-    await _repo.signOut();
-    state = const AsyncValue.data(null);
-  }
-}
-
-final authControllerProvider =
-    StateNotifierProvider<AuthController, AsyncValue<AppSession?>>(
-  (ref) => AuthController(ref.watch(authRepositoryProvider)),
-);

@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/video.dart';
 import '../providers.dart';
 import '../widgets/difficulty_gauge.dart';
-import '../widgets/risk_notice.dart';
 import 'tutorial_detail_screen.dart';
 
 /// Trick-category filter chips: `null` means "any category".
@@ -47,8 +46,9 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
 
   void _pickFrom(List<TutorialVideo> candidates, String emptyMessage) {
     if (candidates.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(emptyMessage)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(emptyMessage)));
       return;
     }
     setState(
@@ -62,11 +62,12 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
     final landed = ref.watch(landedTricksProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Suggestion Generator')),
+      appBar: AppBar(title: const Text('Dammi un\'idea')),
       body: tutorialsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) =>
-            Center(child: Text('Could not load tricks.\n$error')),
+        error:
+            (error, _) =>
+                Center(child: Text('Non riesco a caricare i video.\n$error')),
         data: (all) {
           final pool = _pool(all, landed);
           final current = _suggestion;
@@ -90,8 +91,8 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                           child: ChoiceChip(
                             label: Text(entry.value),
                             selected: _category == entry.key,
-                            onSelected: (_) =>
-                                setState(() => _category = entry.key),
+                            onSelected:
+                                (_) => setState(() => _category = entry.key),
                           ),
                         ),
                     ],
@@ -106,42 +107,48 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.remove),
-                          label: const Text('Easier'),
-                          onPressed: () => _pickFrom(
-                            pool
-                                .where(
-                                    (v) => v.difficulty < current.difficulty)
-                                .toList(),
-                            'No easier trick to suggest here.',
-                          ),
+                          label: const Text('Più facile'),
+                          onPressed:
+                              () => _pickFrom(
+                                pool
+                                    .where(
+                                      (v) => v.difficulty < current.difficulty,
+                                    )
+                                    .toList(),
+                                'No easier trick to suggest here.',
+                              ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.add),
-                          label: const Text('Harder'),
-                          onPressed: () => _pickFrom(
-                            pool
-                                .where(
-                                    (v) => v.difficulty > current.difficulty)
-                                .toList(),
-                            'No harder trick to suggest here.',
-                          ),
+                          label: const Text('Più difficile'),
+                          onPressed:
+                              () => _pickFrom(
+                                pool
+                                    .where(
+                                      (v) => v.difficulty > current.difficulty,
+                                    )
+                                    .toList(),
+                                'No harder trick to suggest here.',
+                              ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.shuffle),
-                          label: const Text('Switch type'),
+                          label: const Text('Cambia tipo'),
                           onPressed: () {
                             setState(() => _category = null);
                             _pickFrom(
                               _notLanded(all, landed)
-                                  .where((v) =>
-                                      v.trickCategory !=
-                                      current.trickCategory)
+                                  .where(
+                                    (v) =>
+                                        v.trickCategory !=
+                                        current.trickCategory,
+                                  )
                                   .toList(),
                               'No tricks left in other categories.',
                             );
@@ -153,36 +160,43 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                 ] else
                   const Expanded(
                     child: Center(
-                      child: Icon(Icons.lightbulb_outline,
-                          size: 64, color: Colors.grey),
+                      child: Icon(
+                        Icons.lightbulb_outline,
+                        size: 64,
+                        color: Colors.grey,
+                      ),
                     ),
                   ),
                 if (current != null) const Spacer(),
                 _BigButton(
-                  label: 'New Trick',
-                  onPressed: pool.isEmpty
-                      ? null
-                      : () => _pickFrom(pool, 'Nothing left to suggest!'),
+                  label: 'Un altro',
+                  onPressed:
+                      pool.isEmpty
+                          ? null
+                          : () => _pickFrom(pool, 'Nothing left to suggest!'),
                 ),
                 const SizedBox(height: 16),
                 _BigButton(
-                  label: 'All Suggestions',
-                  onPressed: pool.isEmpty
-                      ? null
-                      : () {
-                          final sorted = [...pool]..sort((a, b) =>
-                              a.difficulty.compareTo(b.difficulty));
-                          showModalBottomSheet<void>(
-                            context: context,
-                            showDragHandle: true,
-                            builder: (_) =>
-                                _AllSuggestionsSheet(suggestions: sorted),
-                          );
-                        },
+                  label: 'Da tutti',
+                  onPressed:
+                      pool.isEmpty
+                          ? null
+                          : () {
+                            final sorted = [...pool]..sort(
+                              (a, b) => a.difficulty.compareTo(b.difficulty),
+                            );
+                            showModalBottomSheet<void>(
+                              context: context,
+                              showDragHandle: true,
+                              builder:
+                                  (_) =>
+                                      _AllSuggestionsSheet(suggestions: sorted),
+                            );
+                          },
                 ),
                 if (pool.isEmpty) ...[
                   const SizedBox(height: 12),
-                  const Text('You landed everything here — nice!'),
+                  const Text('Li hai fatti tutti. Bravo.'),
                 ],
               ],
             ),
@@ -193,26 +207,25 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
   }
 }
 
-class _SuggestionCard extends ConsumerWidget {
+class _SuggestionCard extends StatelessWidget {
   const _SuggestionCard({required this.video});
 
   final TutorialVideo video;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Card(
       child: ListTile(
         leading: DifficultyGauge(difficulty: video.difficulty),
         title: Text(video.title),
-        subtitle:
-            Text(video.locked ? 'Premium — subscribe to watch' : video.level),
+        subtitle: Text(video.level),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => pushBehindRiskNotice(
-          context,
-          ref,
-          tutorialRiskNoticeId,
-          (_) => TutorialDetailScreen(video: video),
-        ),
+        onTap:
+            () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TutorialDetailScreen(video: video),
+              ),
+            ),
       ),
     );
   }
