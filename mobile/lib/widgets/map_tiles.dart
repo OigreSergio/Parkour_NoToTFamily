@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_vector_tiles/flutter_map_vector_tiles.dart' as vt;
 import 'package:url_launcher/url_launcher.dart';
-import 'package:vector_map_tiles/vector_map_tiles.dart';
 
 /// Lo sfondo della mappa.
 ///
@@ -30,33 +30,30 @@ class OpenFreeMapLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Style>(
+    return FutureBuilder<vt.Style>(
       future: _style,
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          // Senza sfondo la mappa non è inutile: i marker restano al loro
-          // posto e le coordinate pure. Meglio una mappa spoglia di una
-          // schermata di errore.
-          return const _BlankBackdrop();
-        }
-        if (!snapshot.hasData) return const _BlankBackdrop();
+        final style = snapshot.data;
+        // Senza sfondo la mappa non è inutile: i marker restano al loro posto e
+        // le coordinate pure. Meglio una mappa spoglia di una schermata di
+        // errore.
+        if (style == null) return const _BlankBackdrop();
 
-        return VectorTileLayer(
-          theme: snapshot.data!.theme,
-          sprites: snapshot.data!.sprites,
-          tileProviders: snapshot.data!.providers,
-          // I tile vettoriali si ridisegnano a ogni frame di zoom: senza
-          // questo, su web lo scroll diventa a scatti.
-          layerMode: VectorTileLayerMode.raster,
-          tileOffset: TileOffset.DEFAULT,
+        return vt.VectorTileLayer(
+          theme: style.theme,
+          tileProviders: style.providers,
+          rasterSources: style.rasterSources,
+          sprites: style.sprites,
+          glyphs: style.glyphs,
         );
       },
     );
   }
 
-  static Future<Style>? _cached;
-  static Future<Style> get _style =>
-      _cached ??= StyleReader(uri: styleUrl).read();
+  /// Letto una volta sola e tenuto finché l'app è aperta.
+  static Future<vt.Style>? _cached;
+  static Future<vt.Style> get _style =>
+      _cached ??= vt.StyleReader(uri: styleUrl).read();
 }
 
 class _BlankBackdrop extends StatelessWidget {

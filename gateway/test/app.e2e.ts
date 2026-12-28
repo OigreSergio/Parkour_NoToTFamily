@@ -15,6 +15,7 @@ const PW = "una frase lunga per provare";
 const h = new Harness();
 await h.start();
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" });
+let tiles = 0;
 const problems: string[] = [], hosts = new Set<string>();
 
 const texts = (page: Page): Promise<string> => page.evaluate(() => [...document.querySelectorAll("flt-semantics, flt-semantics *")]
@@ -38,7 +39,7 @@ try {
   page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()} ${m.location().url}`); });
   page.on("pageerror", (e) => problems.push(`errore: ${e.stack?.split("\n").slice(0, 4).join("\n")}`));
   page.on("request", (r) => { const u = new URL(r.url()); if (u.protocol.startsWith("http")) hosts.add(u.host); });
-  page.on("response", (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url().replace(h.origin, "")}`); });
+  page.on("response", (r) => { if (r.ok() && r.url().includes(".pbf") && !r.url().includes("/fonts/")) tiles++; if (r.status() >= 400) problems.push(`${r.status()} ${r.url().replace(h.origin, "")}`); });
 
   // Gli errori di Dart arrivano con il messaggio vuoto: il testo sta in `dartException`.
   await page.addInitScript(() => addEventListener("error", (e) => {
@@ -59,9 +60,22 @@ try {
   await sees(page, "Continua senza spot");
   await press(page, "Ho capito, continuo");
   await sees(page, "Lista");
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(8000);
   assert.equal((await h.pool.query("select count(*)::int n from public.safety_acknowledgements where user_id = $1", [id])).rows[0].n, 1);
   assert.ok(h.seen.some((s) => s.path.includes("offset=1000")), "chiede anche gli spot oltre i primi mille");
+  // Lo sfondo della mappa: i dati arrivano e finiscono davvero sullo schermo.
+  assert.ok(tiles > 0, "la mappa scarica le strade");
+  const shot = (await page.screenshot({ clip: { x: 0, y: 120, width: 420, height: 500 } })).toString("base64");
+  const colours = await page.evaluate(async (data) => {
+    const image = new Image(); image.src = `data:image/png;base64,${data}`; await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+    const context = canvas.getContext("2d")!; context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data, seen = new Map<number, number>();
+    for (let i = 0; i < pixels.length; i += 4) { const c = (pixels[i]! >> 3) << 10 | (pixels[i + 1]! >> 3) << 5 | pixels[i + 2]! >> 3; seen.set(c, (seen.get(c) ?? 0) + 1); }
+    return { quanti: seen.size, sfondo: Math.max(...seen.values()) / (image.width * image.height) };
+  }, shot);
+  console.log(`mappa: ${tiles} riquadri, ${colours.quanti} colori, il più diffuso copre il ${Math.round(colours.sfondo * 100)}%`);
+  assert.ok(colours.quanti > 60 && colours.sfondo < 0.8, "la mappa non è vuota");
   await press(page, /Lista/); await sees(page, "Roma, Italia · Verificato");
   await press(page, /Chat/); await sees(page, "Nessuna conversazione");
   await press(page, /Video/); await sees(page, "Inizia da qui");

@@ -34,7 +34,8 @@ jobs:
           flutter-version: "3.35.5"
           channel: stable
           cache: true
-      - run: flutter pub get
+      # Le versioni devono essere quelle scritte in pubspec.lock, qui e su Cloudflare.
+      - run: flutter pub get && git diff --exit-code pubspec.lock
         working-directory: mobile
       - run: flutter analyze
         working-directory: mobile
@@ -50,8 +51,6 @@ jobs:
         working-directory: gateway
       - run: npm run e2e # l'app vera in un browser vero
         working-directory: gateway
-      - if: failure()
-        run: sed -n '49630,49645p;51545,51560p;82490,82520p' gateway/public/main.dart.js | cut -c1-240
       - uses: actions/upload-artifact@v4
         with:
           name: app-web

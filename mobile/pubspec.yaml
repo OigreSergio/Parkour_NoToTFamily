@@ -23,14 +23,12 @@ dependencies:
   http: ^1.2.0
 
   # Map
-  flutter_map: ^7.0.2
-  # Tile vettoriali: OpenFreeMap è gratuito, senza chiave e senza limiti, ed è
-  # l'unica sorgente conforme che non costi niente. I tile raster pubblici di
-  # OSM (tile.openstreetmap.org) sono vietati dalla loro usage policy per
-  # un'app come questa.
-  # Resta su flutter_map 7: per flutter_map 8 vector_map_tiles è solo in beta,
-  # e la mappa è il cuore dell'app.
-  vector_map_tiles: ^8.0.0
+  flutter_map: ^8.2.0
+  # Tile vettoriali di OpenFreeMap: gratuiti, senza chiave e senza quota.
+  # Non `vector_map_tiles`: nel browser non funziona (usa isolate e file su
+  # disco), e la mappa restava senza sfondo. Versione esatta perché il pacchetto
+  # è giovane: gli aggiornamenti si provano prima.
+  flutter_map_vector_tiles: 2.12.0
   latlong2: ^0.9.1
   geolocator: ^12.0.0
 
