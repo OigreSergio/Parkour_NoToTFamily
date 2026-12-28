@@ -39,9 +39,9 @@ enum SpotCompleteness {
   };
 
   String get label => switch (this) {
-    SpotCompleteness.daCompletare => 'Da completare',
-    SpotCompleteness.arricchito => 'Arricchito',
-    SpotCompleteness.verificato => 'Verificato dalla community',
+    SpotCompleteness.daCompletare => 'Segnalato, da verificare',
+    SpotCompleteness.arricchito => 'Segnalato, con dettagli',
+    SpotCompleteness.verificato => 'Verificato',
   };
 }
 

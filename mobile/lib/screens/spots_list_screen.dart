@@ -36,9 +36,10 @@ class SpotsListScreen extends ConsumerWidget {
                 leading: _SpotThumbnail(url: spot.previewUrl),
                 title: Text(spot.name),
                 subtitle: Text(
-                  spot.description.isEmpty
-                      ? 'Nessuno l\'ha ancora raccontato.'
-                      : spot.description,
+                  [
+                    [spot.where, spot.completeness.label].nonNulls.join(' · '),
+                    if (spot.description.isNotEmpty) spot.description,
+                  ].join('\n'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

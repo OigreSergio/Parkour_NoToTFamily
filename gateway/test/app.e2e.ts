@@ -36,9 +36,9 @@ try {
 
   const page = await browser.newPage({ viewport: { width: 420, height: 860 }, locale: "it-IT" });
   page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()}`); });
-  page.on("pageerror", (e) => problems.push(`errore: ${e.message}`));
+  page.on("pageerror", (e) => problems.push(`errore: ${e.stack}`));
   page.on("request", (r) => { const u = new URL(r.url()); if (u.protocol.startsWith("http")) hosts.add(u.host); });
-  page.on("response", (r) => { if (r.url().startsWith(h.origin) && r.status() >= 400) problems.push(`${r.status()} ${r.url().slice(h.origin.length)}`); });
+  page.on("response", (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url().replace(h.origin, "")}`); });
 
   await page.goto(h.origin);
   await page.waitForURL(`${h.origin}/accedi`, { timeout: 60_000 });
@@ -57,7 +57,7 @@ try {
   await page.waitForTimeout(3000);
   assert.equal((await h.pool.query("select count(*)::int n from public.safety_acknowledgements where user_id = $1", [id])).rows[0].n, 1);
   assert.ok(h.seen.some((s) => s.path.includes("offset=1000")), "chiede anche gli spot oltre i primi mille");
-  await press(page, /Lista/); await sees(page, "Parkour Park");
+  await press(page, /Lista/); await sees(page, "Roma, Italia · Verificato");
   await press(page, /Chat/); await sees(page, "Nessuna conversazione");
   await press(page, /Video/); await sees(page, "Inizia da qui");
   await press(page, /Profilo/); await sees(page, "Anna");

@@ -39,7 +39,13 @@ class SpotRepository {
           .order('id')
           .range(all.length, all.length + page - 1);
       all.addAll(_parse(rows));
-      if (rows.length < page) return all;
+      if (rows.length >= page) continue;
+      // In testa quelli controllati di persona, poi gli altri per nome.
+      return all..sort((a, b) {
+        final checked = (a.status == 'verified' ? 0 : 1) -
+            (b.status == 'verified' ? 0 : 1);
+        return checked != 0 ? checked : a.name.compareTo(b.name);
+      });
     }
   }
 
