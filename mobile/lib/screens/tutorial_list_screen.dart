@@ -6,7 +6,6 @@ import '../models/video.dart';
 import '../providers.dart';
 import '../widgets/difficulty_gauge.dart';
 import '../widgets/error_view.dart';
-import '../widgets/risk_notice.dart';
 import 'tutorial_detail_screen.dart';
 
 /// Scrollable list of trick tutorials, optionally filtered by category.
@@ -36,13 +35,20 @@ class _TutorialListScreenState extends ConsumerState<TutorialListScreen> {
 
   List<TutorialVideo> _filter(List<TutorialVideo> all) {
     final query = _search.trim().toLowerCase();
-    final items = all
-        .where((v) =>
-            widget.trickCategory == null ||
-            v.trickCategory == widget.trickCategory)
-        .where((v) => query.isEmpty || v.title.toLowerCase().contains(query))
-        .toList();
-    items.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    final items =
+        all
+            .where(
+              (v) =>
+                  widget.trickCategory == null ||
+                  v.trickCategory == widget.trickCategory,
+            )
+            .where(
+              (v) => query.isEmpty || v.title.toLowerCase().contains(query),
+            )
+            .toList();
+    items.sort(
+      (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+    );
     return items;
   }
 
@@ -53,36 +59,39 @@ class _TutorialListScreenState extends ConsumerState<TutorialListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: _searching
-            ? TextField(
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search tricks…',
-                  border: InputBorder.none,
-                ),
-                onChanged: (value) => setState(() => _search = value),
-              )
-            : Text(widget.title),
+        title:
+            _searching
+                ? TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Cerca un movimento…',
+                    border: InputBorder.none,
+                  ),
+                  onChanged: (value) => setState(() => _search = value),
+                )
+                : Text(widget.title),
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              if (!_searching) _search = '';
-            }),
+            onPressed:
+                () => setState(() {
+                  _searching = !_searching;
+                  if (!_searching) _search = '';
+                }),
           ),
         ],
       ),
       body: tutorialsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => ErrorView(
-          message: 'Could not load tutorials.\n$error',
-          onRetry: () => ref.invalidate(tutorialsProvider),
-        ),
+        error:
+            (error, _) => ErrorView(
+              message: 'Could not load tutorials.\n$error',
+              onRetry: () => ref.invalidate(tutorialsProvider),
+            ),
         data: (all) {
           final tutorials = _filter(all);
           if (tutorials.isEmpty) {
-            return const Center(child: Text('No tutorials here yet.'));
+            return const Center(child: Text('Qui non c\'è ancora niente.'));
           }
           return RefreshIndicator(
             onRefresh: () => ref.refresh(tutorialsProvider.future),
@@ -114,35 +123,31 @@ class _TutorialRow extends ConsumerWidget {
     return ListTile(
       leading: _Thumbnail(url: video.thumbnailUrl),
       title: Text(video.title),
-      subtitle: video.locked
-          ? const Text('Premium — subscribe to watch')
-          : null,
+      subtitle: video.author == null ? null : Text('di ${video.author}'),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (video.locked)
-            const Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: Icon(Icons.lock_outline, color: Colors.grey),
-            ),
           DifficultyGauge(difficulty: video.difficulty),
           IconButton(
-            tooltip: video.landed ? 'Landed! Tap to unset' : 'Mark as landed',
+            tooltip:
+                video.landed
+                    ? 'Fatto — tocca per togliere'
+                    : 'Segna come fatto',
             icon: Icon(
               Icons.directions_run,
               color: video.landed ? Colors.red : Colors.grey.shade400,
             ),
-            onPressed: () =>
-                ref.read(landedTricksProvider.notifier).toggle(video.id),
+            onPressed:
+                () => ref.read(landedTricksProvider.notifier).toggle(video.id),
           ),
         ],
       ),
-      onTap: () => pushBehindRiskNotice(
-        context,
-        ref,
-        tutorialRiskNoticeId,
-        (_) => TutorialDetailScreen(video: video),
-      ),
+      onTap:
+          () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TutorialDetailScreen(video: video),
+            ),
+          ),
     );
   }
 }
@@ -154,12 +159,17 @@ class _Thumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const placeholder = SizedBox(
+    // Il segnaposto è quello che si vede **sempre**: le anteprime di YouTube
+    // stanno su i.ytimg.com e non le carichiamo (nessuna richiesta a Google
+    // prima che l'utente tocchi). Quindi deve stare nel tema, non essere un
+    // grigio chiaro fisso che su fondo scuro sembra un errore di caricamento.
+    final schema = Theme.of(context).colorScheme;
+    final placeholder = SizedBox(
       width: 56,
       height: 42,
       child: ColoredBox(
-        color: Color(0xFFE0E0E0),
-        child: Icon(Icons.ondemand_video, color: Colors.grey),
+        color: schema.surfaceContainerHighest,
+        child: Icon(Icons.ondemand_video, color: schema.onSurfaceVariant),
       ),
     );
     if (url == null || url!.isEmpty) return placeholder;

@@ -258,7 +258,6 @@ mobile/android/.gradle/
 mobile/android/local.properties
 mobile/android/key.properties
 mobile/android/app/release/
-mobile/pubspec.lock
 
 # === Logs / temp ===
 *.log
@@ -273,3 +272,7 @@ scripts/data/cities1000.zip
 .dev.vars*
 !.dev.vars.example
 .wrangler/
+# L'app compilata: la produce scripts/build_app.sh
+gateway/public/*
+!gateway/public/pk.css
+!gateway/public/_headers

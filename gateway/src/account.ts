@@ -23,7 +23,7 @@ export async function accountPage(c: Context): Promise<Response> {
   const comments = res.ok ? await res.json() as { body: string; created_at: string }[] : [];
 
   return page("Il tuo account", html`<p>Ciao <strong>${session.name}</strong> · ${session.email}</p>
-<div class="row"><form method="post" action="/esci">${csrfField(csrf)}<button class="plain">Esci</button></form>
+<div class="row"><a class="button" href="/">Apri la mappa</a><form method="post" action="/esci">${csrfField(csrf)}<button class="plain">Esci</button></form>
 <form method="post" action="/account/sessioni">${csrfField(csrf)}<button class="danger">Scollega gli altri dispositivi</button></form>
 ${session.role === "admin" ? html`<a class="button" href="/admin">Area admin</a>` : null}</div>
 <h2>Dispositivi collegati</h2><div class="scroll"><table><tr><th>Browser</th><th>Dal</th><th>Ultimo uso</th></tr>
@@ -46,8 +46,18 @@ export async function adminPage(c: Context): Promise<Response> {
     orders: { id: string; product_id: string; amount_cents: number; currency: string; status: string; created_at: string; customer: string }[];
     events: { kind: string; at: string; who: string }[];
   }>("gw_admin_overview", { p_admin: admin.user_id });
+  const queue = await c.db.rpc<{
+    spots: { id: string; name: string; lat: number; lng: number; description: string; author: string | null }[];
+    reports: { id: string; reason: string; created_at: string; target: string; content: string }[];
+  }>("gw_admin_queue", { p_admin: admin.user_id });
   const states: Record<string, string> = { pending: "In attesa", paid: "Pagato", cancelled: "Annullato" };
   return page("Area admin", html`<p><a href="/account">Torna al tuo account</a></p>
+<h2>Spot da approvare</h2>${queue.spots.length ? queue.spots.map((s) => html`<form method="post" action="/admin/spot">${csrfField(csrf)}<input type="hidden" name="id" value="${s.id}">
+<p><strong>${s.name}</strong> · ${s.author ?? "autore cancellato"} · <a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lng}#map=18/${s.lat}/${s.lng}" rel="noreferrer">${s.lat}, ${s.lng}</a><br>${s.description || "Nessuna descrizione."}</p>
+<label for="r-${s.id}">Motivo, se rifiuti</label><input id="r-${s.id}" name="reason" maxlength="300">
+<button name="s" value="ok">Approva</button> <button class="danger" name="s" value="no">Rifiuta</button></form>`) : html`<p class="hint">Nessuno spot in attesa.</p>`}
+<h2>Segnalazioni</h2>${queue.reports.length ? html`<div class="scroll"><table><tr><th>Cosa</th><th>Contenuto</th><th>Motivo</th><th></th></tr>${queue.reports.map((r) => html`<tr><td>${r.target}</td><td>${r.content}</td><td>${r.reason}</td>
+<td><form method="post" action="/admin/segnalazioni">${csrfField(csrf)}<input type="hidden" name="id" value="${r.id}"><button name="s" value="ok">Accolta</button><button class="plain" name="s" value="no">Respinta</button></form></td></tr>`)}</table></div>` : html`<p class="hint">Nessuna segnalazione aperta.</p>`}
 <h2>Ordini</h2>${data.orders.length ? html`<div class="scroll"><table><tr><th>Cliente</th><th>Prodotto</th><th>Importo</th><th>Stato</th><th></th></tr>
 ${data.orders.map((o) => html`<tr><td>${o.customer}</td><td>${o.product_id}</td><td>${formatMoney(o.amount_cents, o.currency)}</td><td>${states[o.status] ?? o.status}</td><td>${o.status === "pending"
     ? html`<form method="post" action="/admin/ordini">${csrfField(csrf)}<input type="hidden" name="id" value="${o.id}"><button name="s" value="paid">Pagato</button><button class="plain" name="s" value="cancelled">Annulla</button></form>` : null}</td></tr>`)}</table></div>` : html`<p class="hint">Nessun ordine.</p>`}
@@ -59,5 +69,19 @@ export async function decideOrder(c: Context, form: Map<string, string>): Promis
   const status = form.get("s");
   if (status !== "paid" && status !== "cancelled") throw new HttpError(400, "Stato non valido.");
   await c.db.rpc("gw_order_decide", { p_admin: admin.user_id, p_order: uuid(form.get("id")), p_status: status });
+  return redirect("/admin");
+}
+
+export async function decideSpot(c: Context, form: Map<string, string>): Promise<Response> {
+  const admin = await c.requireAdmin();
+  const approve = form.get("s") === "ok", reason = (form.get("reason") ?? "").trim().slice(0, 300);
+  if (!approve && !reason) throw new HttpError(400, "Per rifiutare uno spot serve un motivo: lo leggerà chi l'ha proposto.");
+  await c.db.rpc("gw_admin_spot", { p_admin: admin.user_id, p_spot: uuid(form.get("id")), p_approve: approve, p_reason: approve ? null : reason });
+  return redirect("/admin");
+}
+
+export async function decideReport(c: Context, form: Map<string, string>): Promise<Response> {
+  const admin = await c.requireAdmin();
+  await c.db.rpc("gw_admin_report", { p_admin: admin.user_id, p_report: uuid(form.get("id")), p_accept: form.get("s") === "ok" });
   return redirect("/admin");
 }

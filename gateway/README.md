@@ -32,6 +32,14 @@ token CSRF, da rimandare in `X-CSRF-Token` nelle richieste che modificano.
 `/api/db/<tabella>` accetta la sintassi di PostgREST. Per accedere, l'app apre `/accedi`.
 Non è previsto il realtime (WebSocket): la chat deve rileggere a intervalli.
 
+## L'app
+
+`npm run deploy` compila `mobile/` con `scripts/build_app.sh` e la mette in `public/`.
+Senza account l'app non riceve nessun dato. La mappa si apre dopo la presa d'atto
+sulla sicurezza, che è salvata nel database.
+
+`npm run e2e` usa l'app compilata in un browser vero, dall'accesso al profilo.
+
 ## Prove
 
 `npm test` avvia il Worker in `workerd` e usa un PostgreSQL vero. Supabase Auth, PostgREST

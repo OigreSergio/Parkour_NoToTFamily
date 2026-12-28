@@ -63,7 +63,7 @@ const NOTES: Record<string, string> = {
 };
 
 export async function loginPage(c: Context, problem?: string, status = 200, address = ""): Promise<Response> {
-  if (!problem && await c.session()) return redirect("/account");
+  if (!problem && await c.session()) return redirect("/");
   const note = NOTES[c.url.searchParams.get("m") ?? ""];
   return page("Accedi", html`${error(problem)}${note && !problem ? html`<p class="done" role="status">${note}</p>` : null}
 <form method="post" action="/accedi">${token(await c.csrf())}
@@ -112,7 +112,7 @@ export async function login(c: Context, form: Form): Promise<Response> {
   if (!opened.ok) return loginPage(c, WRONG, 401, address);
   if (opened.notify) await sendAlert(c, "new_device", result.userId, address, alert);
   c.setSession(id);
-  return redirect("/account");
+  return redirect("/");
 }
 
 async function sendAlert(c: Context, kind: "failed_logins" | "new_device", user: string, to: string, alert: string): Promise<void> {
@@ -138,8 +138,20 @@ export async function signupPage(c: Context, problem?: string, status = 200, val
 <label for="name">Nome pubblico</label><input id="name" name="name" autocomplete="nickname" required minlength="3" maxlength="30" value="${values.get("name")}">
 <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254" value="${values.get("email")}">
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="200">
-<p class="hint">Almeno 12 caratteri. Una frase che ricordi va benissimo.</p><button>Crea account</button></form>
+<p class="hint">Almeno 12 caratteri. Una frase che ricordi va benissimo.</p>
+<label for="birth">Data di nascita</label><input id="birth" name="birth" type="date" autocomplete="bday" required value="${values.get("birth")}">
+<p class="hint">Serve solo a controllare che tu abbia almeno 16 anni: non la conserviamo.</p>
+<p class="hint">Creando l'account accetti i <a href="/assets/assets/legal/termini.md">Termini</a>. Leggi come trattiamo i dati nell'<a href="/assets/assets/legal/privacy.md">informativa privacy</a>.</p><button>Crea account</button></form>
 <p>Hai già un account? <a href="/accedi">Accedi</a></p>`, status);
+}
+
+/** Età minima dell'art. 8 GDPR. La data si usa qui e si butta: resta solo quando è stata confermata. */
+export function ageProblem(value: string | undefined, today = new Date()): string | undefined {
+  const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "")?.map(Number) ?? [];
+  const birth = y && m && d ? new Date(Date.UTC(y, m - 1, d)) : undefined;
+  if (!birth || birth.getUTCMonth() + 1 !== m || birth > today || today.getUTCFullYear() - y! > 120) return "La data di nascita non è valida.";
+  const sixteen = new Date(Date.UTC(y! + 16, m! - 1, d));
+  return sixteen > today ? "Per aprire un account servono almeno 16 anni." : undefined;
 }
 
 export async function signup(c: Context, form: Form): Promise<Response> {
@@ -149,7 +161,7 @@ export async function signup(c: Context, form: Form): Promise<Response> {
   if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,28}[\p{L}\p{N}]$/u.test(name)) {
     return signupPage(c, "Il nome deve avere da 3 a 30 caratteri: lettere, numeri, spazi, punti e trattini.", 400, form);
   }
-  const problem = await passwordProblem(c, password, address);
+  const problem = ageProblem(form.get("birth")) ?? await passwordProblem(c, password, address);
   if (problem) return signupPage(c, problem, 400, form);
 
   const created = await steady(c.db.createUser(address, password, name), c.config.production ? 900 : 0);
@@ -160,6 +172,7 @@ export async function signup(c: Context, form: Form): Promise<Response> {
       mailTo(c, address, mails.exists(c.config));
     }
   } else {
+    await c.db.rpc("gw_age_confirmed", { p_user: created });
     mailTo(c, address, mails.confirm(c.config, await oneTimeToken(c, created, "confirm")));
   }
   return page("Controlla la posta", html`<p>Se l'indirizzo è corretto, fra poco ricevi un'email con il link per continuare.</p>`);

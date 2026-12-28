@@ -1,17 +1,94 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'models/onboarding.dart';
 import 'providers.dart';
-import 'screens/onboarding_screen.dart';
+import 'screens/chat/chat_list_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/safety_gate_screen.dart';
 import 'screens/spots_list_screen.dart';
 import 'screens/spots_map_screen.dart';
 import 'screens/tutorials_screen.dart';
-import 'screens/welcome_screen.dart';
-import 'widgets/error_view.dart';
+import 'services/backend.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  _installaGestoreErrori();
   runApp(const ProviderScope(child: ParkourApp()));
+}
+
+/// Cosa vede l'utente quando qualcosa si rompe.
+///
+/// Non c'è error tracking: nessun Sentry, nessuna telemetria, nessun servizio
+/// terzo che ci racconti cosa è andato storto — è una scelta dichiarata in
+/// `docs/OPS_TODO.md`, presa per non aggiungere un responsabile del trattamento
+/// a un progetto che ne ha tre.
+///
+/// Il prezzo è che **l'unico sensore siamo noi e chi usa l'app**. Quindi
+/// almeno: niente schermata rossa da debug in produzione, e un messaggio che
+/// dica cosa fare invece di un rettangolo grigio in cui la gente resta ferma.
+void _installaGestoreErrori() {
+  ErrorWidget.builder = (dettagli) => _SchermataErrore(dettagli: dettagli);
+
+  FlutterError.onError = (dettagli) {
+    // In debug il comportamento standard è più utile: stack completo in
+    // console, schermata rossa, tutto dove uno sviluppatore lo cerca.
+    FlutterError.presentError(dettagli);
+  };
+}
+
+class _SchermataErrore extends StatelessWidget {
+  const _SchermataErrore({required this.dettagli});
+
+  final FlutterErrorDetails dettagli;
+
+  @override
+  Widget build(BuildContext context) {
+    // `ErrorWidget.builder` può essere chiamato prima che esista un
+    // `MaterialApp`, quindi niente `Theme.of(context)` qui dentro: servirebbe
+    // un contesto che potrebbe non esserci, e l'errore diventerebbe due.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: ColoredBox(
+        color: const Color(0xFF111111),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: Color(0xFF888888),
+                  size: 40,
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Qui si è rotto qualcosa.\n\n'
+                  'Ricarica la pagina. Se succede di nuovo scrivilo a '
+                  'adminpkfamily@gmail.com, dicendo cosa stavi facendo: non abbiamo '
+                  'nessun sistema che ce lo racconti al posto tuo.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFFDDDDDD), fontSize: 15),
+                ),
+                if (kDebugMode) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    '${dettagli.exception}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFFFF8A80),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ParkourApp extends StatelessWidget {
@@ -20,54 +97,101 @@ class ParkourApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Parkour NoToT Family',
+      title: 'PkFAMILY',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorSchemeSeed: Colors.teal,
+        brightness: Brightness.dark,
         useMaterial3: true,
+        // Il Roboto che ci portiamo dietro (`assets/fonts/`), non quello che
+        // Flutter web scaricherebbe da fonts.gstatic.com. Senza questa riga la
+        // famiglia resta quella predefinita e il motore va a cercarla fuori:
+        // la CSP la blocca, e l'app resta senza testo.
+        fontFamily: 'Roboto',
       ),
-      home: const _AuthGate(),
+      home: const _Root(),
     );
   }
 }
 
-/// Decides what the app opens on.
+/// Decide cosa mostrare all'avvio: l'accesso, il gate di sicurezza o l'app.
 ///
-/// On a cold start the answer is in the keychain, not in memory: an anonymous
-/// account is resumed with its stored key before anything is drawn, so a guest
-/// is not asked to sign in again every time. Only once that has failed does the
-/// welcome screen appear.
-class _AuthGate extends ConsumerWidget {
-  const _AuthGate();
+/// Senza account non si vede niente (decisione del titolare, 28/12/2026). Il
+/// controllo vero sta nel server e nel database, che senza sessione non
+/// restituiscono dati: qui si porta soltanto la persona alla pagina giusta.
+class _Root extends ConsumerStatefulWidget {
+  const _Root();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(authControllerProvider).when(
-          loading: () => const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          ),
-          error: (error, _) => Scaffold(
-            body: SafeArea(
-              child: ErrorView(
-                message: '\$error',
-                onRetry: () => ref.read(authControllerProvider.notifier).restore(),
+  ConsumerState<_Root> createState() => _RootState();
+}
+
+class _RootState extends ConsumerState<_Root> {
+  late Future<PkUser?> _session;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = _load();
+  }
+
+  Future<PkUser?> _load() async {
+    final user = await ref.read(backendProvider).loadSession();
+    if (user == null) Backend.openSignIn();
+    return user;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PkUser?>(
+      future: _session,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Il server non risponde.'),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () => setState(() => _session = _load()),
+                    child: const Text('Riprova'),
+                  ),
+                ],
               ),
             ),
-          ),
-          data: (session) {
-            if (session == null) return const WelcomeScreen();
-            // The questions are not a wizard the app can skip: until the
-            // server says `done`, they are the app.
-            if (session.nextStep != OnboardingStep.done) {
-              return const OnboardingScreen();
-            }
-            return const HomeScreen();
-          },
+          );
+        }
+        if (snapshot.data == null) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final accepted = ref.watch(safetyAcceptedProvider);
+        final declined = ref.watch(safetyDeclinedProvider);
+
+        return accepted.when(
+          loading:
+              () => const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              ),
+          // Se non si riesce a sapere se ha accettato, si mostra il gate: nel
+          // dubbio non si aprono gli spot.
+          error: (_, _) => const SafetyGateScreen(),
+          data:
+              (accepted) =>
+                  (accepted || declined)
+                      ? const HomeScreen()
+                      : const SafetyGateScreen(),
         );
+      },
+    );
   }
 }
 
-/// Root shell with three tabs: Map, List and Tutorials.
+/// La shell: mappa, lista, video, profilo.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -78,18 +202,25 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
-  static const _titles = ['Map', 'List', 'Tutorials'];
+  static const _titles = ['Mappa', 'Lista', 'Chat', 'Video', 'Profilo'];
   static const _screens = [
     SpotsMapScreen(),
     SpotsListScreen(),
+    ChatListScreen(),
     TutorialsScreen(),
+    ProfileScreen(),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Parkour NoToT · ${_titles[_index]}')),
-      body: IndexedStack(index: _index, children: _screens),
+      appBar: AppBar(title: Text('PkFAMILY · ${_titles[_index]}')),
+      body: Column(
+        children: [
+          const _NoSpotsBanner(),
+          Expanded(child: IndexedStack(index: _index, children: _screens)),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
@@ -97,19 +228,66 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map),
-            label: 'Map',
+            label: 'Mappa',
           ),
           NavigationDestination(
             icon: Icon(Icons.list_outlined),
             selectedIcon: Icon(Icons.list),
-            label: 'List',
+            label: 'Lista',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.forum_outlined),
+            selectedIcon: Icon(Icons.forum),
+            label: 'Chat',
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book),
-            label: 'Tutorials',
+            label: 'Video',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profilo',
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// La striscia per chi sta usando l'app in modalità informativa senza spot.
+///
+/// Rifiutare il gate non è un vicolo cieco: si resta dentro, con la mappa vuota
+/// e un modo sempre visibile per cambiare idea.
+class _NoSpotsBanner extends ConsumerWidget {
+  const _NoSpotsBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accepted = ref.watch(safetyAcceptedProvider).value ?? false;
+    if (accepted) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Mappa senza spot. I video restano completi.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+            TextButton(
+              onPressed:
+                  () => ref.read(safetyDeclinedProvider.notifier).state = false,
+              child: const Text('Rivedi l\'avviso'),
+            ),
+          ],
+        ),
       ),
     );
   }

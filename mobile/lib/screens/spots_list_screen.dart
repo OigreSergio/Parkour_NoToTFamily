@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
 import '../widgets/error_view.dart';
-import '../widgets/risk_notice.dart';
 import 'spot_detail_screen.dart';
 
 /// Scrollable list of verified spots. Tapping a row opens its detail screen.
@@ -16,13 +15,14 @@ class SpotsListScreen extends ConsumerWidget {
 
     return spotsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => ErrorView(
-        message: 'Could not load spots.\n$error',
-        onRetry: () => ref.invalidate(spotsProvider),
-      ),
+      error:
+          (error, _) => ErrorView(
+            message: 'Non riesco a caricare gli spot.\n$error',
+            onRetry: () => ref.invalidate(spotsProvider),
+          ),
       data: (spots) {
         if (spots.isEmpty) {
-          return const Center(child: Text('No spots nearby yet.'));
+          return const Center(child: Text('Ancora nessuno spot.'));
         }
         return RefreshIndicator(
           onRefresh: () => ref.refresh(spotsProvider.future),
@@ -36,19 +36,20 @@ class SpotsListScreen extends ConsumerWidget {
                 leading: _SpotThumbnail(url: spot.previewUrl),
                 title: Text(spot.name),
                 subtitle: Text(
-                  spot.description.isEmpty
-                      ? 'No description yet.'
-                      : spot.description,
+                  [
+                    [spot.where, spot.completeness.label].nonNulls.join(' · '),
+                    if (spot.description.isNotEmpty) spot.description,
+                  ].join('\n'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: _DifficultyBadge(difficulty: spot.difficulty),
-                onTap: () => pushBehindRiskNotice(
-                  context,
-                  ref,
-                  spotRiskNoticeId,
-                  (_) => SpotDetailScreen(spot: spot),
-                ),
+                trailing: _SkillBadge(label: spot.skillLabel),
+                onTap:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SpotDetailScreen(spot: spot),
+                      ),
+                    ),
               );
             },
           ),
@@ -79,26 +80,36 @@ class _SpotThumbnail extends StatelessWidget {
         width: 56,
         height: 56,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => const SizedBox(
-          width: 56,
-          height: 56,
-          child: Icon(Icons.place_outlined),
-        ),
+        errorBuilder:
+            (_, __, ___) => const SizedBox(
+              width: 56,
+              height: 56,
+              child: Icon(Icons.place_outlined),
+            ),
       ),
     );
   }
 }
 
-class _DifficultyBadge extends StatelessWidget {
-  const _DifficultyBadge({required this.difficulty});
+class _SkillBadge extends StatelessWidget {
+  const _SkillBadge({required this.label});
 
-  final int difficulty;
+  /// null quando lo spot non è ancora stato valutato da nessuno.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
+    if (label == null) {
+      return Icon(
+        Icons.help_outline,
+        size: 18,
+        color: Theme.of(context).colorScheme.outline,
+        semanticLabel: 'Livello non ancora valutato',
+      );
+    }
     return Chip(
       visualDensity: VisualDensity.compact,
-      label: Text('$difficulty/5'),
+      label: Text(label!),
       avatar: const Icon(Icons.trending_up, size: 16),
     );
   }

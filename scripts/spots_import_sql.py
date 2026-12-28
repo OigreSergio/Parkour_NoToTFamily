@@ -5,9 +5,7 @@ Uso: python3 scripts/spots_import_sql.py > import_spot.sql
 
 Scrive SQL da incollare nel SQL Editor, così l'importazione non richiede la
 chiave segreta. Dagli spot community passano solo nome, coordinate, città e
-paese. Restano fuori il livello "intermedio" e simili, che erano valori
-predefiniti e non valutazioni, e i nomi delle persone che avevano segnalato lo
-spot, che non hanno chiesto di comparire su un sito.
+paese: livello e affollamento non li ha mai valutati nessuno.
 
 Rieseguibile: riconosce gli spot già importati da `external_id`, e salta quelli
 che nel database hanno già uno spot a pochi metri.
@@ -17,13 +15,10 @@ import json
 from pathlib import Path
 
 SOURCE = Path(__file__).parent / "data" / "webapp_fixed_spots.json"
-
-
-def place(description: str) -> tuple[str, str]:
-    """Città e paese dall'inizio della descrizione: «Bilbao, Spagna. …»."""
-    head = description.split(". ")[0].rstrip(".")
-    city, sep, country = head.rpartition(", ")
-    return (city, country) if sep and city != "?" and country != "?" else ("", "")
+COUNTRIES = {  # paesi rimasti come sigla nei dati di partenza
+    "BY": "Bielorussia", "HK": "Hong Kong", "IS": "Islanda", "KE": "Kenya", "LI": "Liechtenstein",
+    "MG": "Madagascar", "RU": "Russia", "TW": "Taiwan", "VE": "Venezuela", "ZA": "Sudafrica",
+}
 
 
 def main() -> None:
@@ -31,10 +26,12 @@ def main() -> None:
     for spot in json.loads(SOURCE.read_text(encoding="utf-8")):
         base = [spot["id"], spot["name"], spot["lat"], spot["lng"]]
         if spot["status"] == "verified":
+            # Sono tutti a Roma: `locality` e `country` qui sono pezzi di indirizzo.
             rows.append([*base, "Roma", "Italia", spot["description"], spot["skillLevel"],
                          spot["crowdLevel"], spot["hasFountain"]])
         else:
-            rows.append([*base, *place(spot["description"])])
+            country = spot.get("country") or ""
+            rows.append([*base, spot.get("locality") or "", COUNTRIES.get(country, country)])
     data = ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in rows)
     if "$spot$" in data:
         raise SystemExit("i dati contengono il delimitatore SQL")

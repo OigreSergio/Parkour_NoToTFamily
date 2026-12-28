@@ -14,7 +14,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000c3', 'c@example.test', '{"username":"capo"}');
 update public.profiles set role = 'admin' where username = 'capo';
 insert into public.ratings (user_id, spot_id, stars) values ('00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), 7);
-insert into public.reports (reporter_id, reason) values ('00000000-0000-0000-0000-0000000000a1', 'x');
+insert into public.reports (reporter_id, reason, profile_id) values ('00000000-0000-0000-0000-0000000000a1', 'x', '00000000-0000-0000-0000-0000000000b2');
 insert into public.blocked_users values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b2');
 insert into public.shop_products values ('p', 'Prova', 500, 'EUR', true);
 insert into public.shop_orders (user_id, product_id, amount_cents, currency) values ('00000000-0000-0000-0000-0000000000a1', 'p', 500, 'EUR');
@@ -35,7 +35,7 @@ do $$ declare n int; t text; begin
   select count(*) into n from public.ratings; perform pg_temp.ok(n = 0, 'anonimo vede i voti');
   perform pg_temp.ok(pg_temp.denied('select role from public.profiles'), 'anonimo legge i ruoli');
   perform pg_temp.ok(pg_temp.denied('select banned from public.profiles'), 'anonimo legge i ban');
-  select count(*) into n from public.spots; perform pg_temp.ok(n = 2, 'anonimo non vede gli spot verificati e community');
+  select count(*) into n from public.spots; perform pg_temp.ok(n = 0, 'anonimo vede gli spot');
   perform pg_temp.ok(pg_temp.denied('select public.gw_user_by_email(''a@example.test'')'), 'anonimo esegue gw_user_by_email');
   perform pg_temp.root();
 
