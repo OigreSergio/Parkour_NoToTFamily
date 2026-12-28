@@ -2,7 +2,7 @@
   // Il Worker risponde alle pagine di accesso, all'account, all'admin e alle API.
   // I file dell'app in `public/` li serve Cloudflare da solo, gratis e senza limiti,
   // con le intestazioni di `public/_headers` (generato da scripts/static_headers.ts).
-  "name": "pkfamily",
+  "name": "app",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
