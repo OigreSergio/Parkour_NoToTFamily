@@ -17,12 +17,12 @@ class SpotsListScreen extends ConsumerWidget {
       loading: () => const Center(child: CircularProgressIndicator()),
       error:
           (error, _) => ErrorView(
-            message: 'Could not load spots.\n$error',
+            message: 'Non riesco a caricare gli spot.\n$error',
             onRetry: () => ref.invalidate(spotsProvider),
           ),
       data: (spots) {
         if (spots.isEmpty) {
-          return const Center(child: Text('No spots nearby yet.'));
+          return const Center(child: Text('Ancora nessuno spot.'));
         }
         return RefreshIndicator(
           onRefresh: () => ref.refresh(spotsProvider.future),
@@ -37,7 +37,7 @@ class SpotsListScreen extends ConsumerWidget {
                 title: Text(spot.name),
                 subtitle: Text(
                   spot.description.isEmpty
-                      ? 'No description yet.'
+                      ? 'Nessuno l\'ha ancora raccontato.'
                       : spot.description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

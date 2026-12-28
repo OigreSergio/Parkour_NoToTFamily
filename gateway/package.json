@@ -2,10 +2,13 @@
   "name": "pk-gateway",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
+    "e2e": "node test/app.e2e.ts",
     "headers": "node scripts/static_headers.ts",
     "check-public": "node scripts/check_public.ts",
     "dev": "wrangler dev",
@@ -17,6 +20,7 @@
     "@types/node": "^22.0.0",
     "@types/pg": "^8.0.0",
     "pg": "8.23.1",
+    "playwright-core": "^1.66.1",
     "typescript": "7.1.2",
     "wrangler": "4.177.0"
   }
