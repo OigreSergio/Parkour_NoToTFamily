@@ -217,7 +217,7 @@ test("XSS: un commento resta testo", async () => {
   assert.match(list.headers.get("Content-Type")!, /application\/json/);
   assert.equal(list.headers.get("X-Content-Type-Options"), "nosniff");
   const [c] = await list.json() as Record<string, unknown>[];
-  assert.equal(c!.body, evil); assert.ok(!("author_id" in c!));
+  assert.equal(c!.body, evil); assert.ok(!("user_id" in c!));
   // Lo stesso testo riflesso in un errore
   const r = await b.go("POST", "/accedi", { body: new URLSearchParams({ csrf: await b.csrf(), email: "xss@example.test", password: "<script>" }) });
   assert.ok(!(await r.text()).includes("<script>"));
@@ -239,13 +239,15 @@ test("ognuno vede solo le proprie cose, anche chiedendo quelle altrui per nome",
   const ida = await h.user("anna@example.test", PW, "anna"); await h.user("bruno@example.test", PW, "bruno");
   const a = new Browser(h), b = new Browser(h), anon = new Browser(h);
   await a.login("anna@example.test", PW); await b.login("bruno@example.test", PW);
-  await h.pool.query("insert into public.ratings values ($1, $2, 8)", [ida, spot]);
+  await h.pool.query("insert into public.ratings (user_id, spot_id, stars) values ($1, $2, 4)", [ida, spot]);
   await a.api("POST", "/api/comments", { spot_id: spot, body: "solo di anna" });
   assert.equal((await (await a.go("GET", "/api/db/ratings")).json() as []).length, 1);
   assert.deepEqual(await (await b.go("GET", `/api/db/ratings?user_id=eq.${ida}`)).json(), []);
   assert.deepEqual(await (await b.go("GET", `/api/db/profiles?id=eq.${ida}`)).json(), []);
   assert.ok(!(await (await b.go("GET", "/account")).text()).includes("solo di anna"));
   for (const t of ["ratings", "profiles", "messages", "shop_orders"]) assert.equal((await anon.go("GET", `/api/db/${t}`)).status, 401, t);
+  await h.pool.query("delete from public.entitlements where user_id = $1", [ida]);
+  assert.equal((await a.api("POST", "/api/comments", { spot_id: spot, body: "senza accesso base" })).status, 403);
   assert.equal((await b.go("GET", "/api/db/auth_users")).status, 404);
   assert.equal((await b.api("PATCH", "/api/db/profiles?username=eq.bruno", { role: "admin" })).status, 403, "nessuno si promuove admin");
   assert.equal((await b.who())!.role, "user");

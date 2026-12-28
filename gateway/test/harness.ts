@@ -45,7 +45,7 @@ export class Harness {
     this.pool = new pg.Pool({ database: name, max: 20 });
     this.pool.on("error", () => {});
     await this.pool.query("create extension pgcrypto");
-    for (const f of ["../../supabase/tests/rls/00_supabase_stub.sql", "../../supabase/tests/rls/10_schema_produzione.sql", "../../supabase/migrations/0012_accesso_sicuro.sql"]) {
+    for (const f of ["../../supabase/tests/rls/00_supabase_stub.sql", "../../supabase/tests/rls/10_schema_produzione.sql", "../../supabase/migrations/0012_accesso_sicuro.sql", "../../supabase/migrations/0013_schema_reale.sql"]) {
       await this.pool.query(readFileSync(path(f), "utf8"));
     }
 
@@ -82,6 +82,7 @@ export class Harness {
     await this.pool.query("insert into auth.users (id, email, encrypted_password, email_confirmed_at, raw_user_meta_data) values ($1, $2, crypt($3, gen_salt('bf', 6)), now(), $4)",
       [id, email, password, { username: name }]);
     await this.pool.query("update public.profiles set role = $2 where id = $1", [id, role]);
+    await this.pool.query("insert into public.entitlements (user_id, entitlement, active) values ($1, 'base_099', true)", [id]);
     return id;
   }
 
