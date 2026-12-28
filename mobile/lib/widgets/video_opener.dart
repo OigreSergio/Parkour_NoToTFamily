@@ -189,7 +189,12 @@ class VideoSafetyNote extends StatelessWidget {
   /// L'avvertenza di fondo, per i video che non ne hanno una propria.
   static const String generic =
       'Vai per gradi, scegli una superficie adatta e non superare il tuo '
-      'livello. Un video non sostituisce qualcuno che ti guarda.';
+      'livello.';
+
+  /// Sempre in coda, anche quando il video ha un'avvertenza sua.
+  static const String coach =
+      'Un video informa, non insegna al posto di una persona: se hai poca '
+      'esperienza, prova solo con un allenatore qualificato presente.';
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +216,7 @@ class VideoSafetyNote extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              note?.trim().isNotEmpty == true ? note!.trim() : generic,
+              '${note?.trim().isNotEmpty == true ? note!.trim() : generic} $coach',
               style: theme.textTheme.bodySmall,
             ),
           ),

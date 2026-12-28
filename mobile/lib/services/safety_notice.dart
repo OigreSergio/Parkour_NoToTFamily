@@ -3,6 +3,32 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/services.dart' show rootBundle;
 
+/// Versione dei Termini di servizio in vigore. Deve combaciare con
+/// `termini.md`, con il gateway (`TERMS_VERSION`) e con 0017_avvisi.sql.
+const String termsVersion = '3';
+
+/// Le due dichiarazioni fra cui si sceglie. Le stesse parole stanno nel testo
+/// dell'avviso, quindi la sua impronta copre anche ciò che è stato dichiarato.
+enum Experience {
+  beginner(
+    'Poca esperienza',
+    'Ho poca o nessuna esperienza. Ho capito che mi è sconsigliato allenarmi '
+        'in questi luoghi senza un allenatore qualificato presente e userò la '
+        'mappa solo per informarmi.',
+  ),
+  experienced(
+    'Avanzato o esperto',
+    'Sono un praticante avanzato o esperto. Conosco i rischi del parkour e di '
+        'questi luoghi, anche gravi. Valuto io, sul posto e ogni volta, se '
+        'praticare, e mi assumo la responsabilità delle mie scelte.',
+  );
+
+  const Experience(this.label, this.declaration);
+
+  final String label;
+  final String declaration;
+}
+
 /// L'avviso di sicurezza mostrato prima che la mappa apra un solo spot.
 ///
 /// Il testo vive in `assets/legal/`, versionato nel repo. L'hash **si calcola a
@@ -23,7 +49,7 @@ class SafetyNotice {
   });
 
   /// Deve combaciare con `current_safety_notice_version()` lato database.
-  static const String currentVersion = 'v1';
+  static const String currentVersion = 'v2';
 
   static const String assetPath =
       'assets/legal/safety_notice_$currentVersion.md';

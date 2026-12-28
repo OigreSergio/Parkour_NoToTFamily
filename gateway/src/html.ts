@@ -28,7 +28,8 @@ export function page(title: string, body: Markup, status = 200, wide = false): R
   const doc = html`<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>${title} · PkFAMILY</title><link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/pk.css"></head>
-<body><main class="${wide ? "wide" : ""}"><a class="brand" href="/">PkFAMILY</a><h1>${title}</h1>${body}</main></body></html>`;
+<body><main class="${wide ? "wide" : ""}"><a class="brand" href="/">PkFAMILY</a><h1>${title}</h1>${body}</main>
+<footer><a href="/legale/note-legali">Note legali</a> · <a href="/legale/termini">Termini</a> · <a href="/legale/privacy">Privacy</a> · <a href="/legale/cookie">Cookie</a></footer></body></html>`;
   return new Response(doc.value, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 

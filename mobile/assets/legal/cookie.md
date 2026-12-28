@@ -1,6 +1,6 @@
 # Cookie e archiviazione locale
 
-Ultimo aggiornamento: 28 dicembre 2026 · versione 2
+Ultimo aggiornamento: 28 dicembre 2026 · versione 3
 
 ## Non c'è nessun banner, ed è voluto
 
@@ -33,7 +33,8 @@ uscendo dall'app.
   parti.
 - Nessun cookie pubblicitario: non c'è pubblicità.
 - Nessun player incorporato che carichi risorse esterne senza che tu lo chieda.
-  Anche l'anteprima dei video è disegnata in locale: **finché non tocchi tu,
+  Lo sfondo della mappa e alcune foto arrivano da altri servizi, elencati in
+  Sub-responsabili, senza cookie nostri. L'anteprima dei video è disegnata in locale: **finché non tocchi tu,
   verso Google non parte niente**.
 
 ## Se un giorno cambierà

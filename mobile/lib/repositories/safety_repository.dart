@@ -1,6 +1,5 @@
 import 'package:postgrest/postgrest.dart';
 
-
 import '../services/backend.dart';
 import '../services/safety_notice.dart';
 
@@ -45,7 +44,7 @@ class SafetyRepository {
   /// caricato: così l'impronta registrata è per costruzione quella del testo
   /// che l'utente ha davanti, non di una versione che il codice crede di
   /// mostrare.
-  Future<void> accept(SafetyNotice notice) async {
+  Future<void> accept(SafetyNotice notice, Experience experience) async {
     final userId = _db.user?.id;
     if (userId == null) {
       throw StateError(
@@ -59,6 +58,8 @@ class SafetyRepository {
         'user_id': userId,
         'version': notice.version,
         'text_sha256': notice.sha256,
+        'experience': experience.name,
+        'terms_version': termsVersion,
       });
     } on PostgrestException catch (e) {
       // 23505: l'aveva già accettato e poi revocato. La prova originale resta

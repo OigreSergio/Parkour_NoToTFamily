@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'starter_path_screen.dart';
 import 'suggestion_screen.dart';
 import 'tutorial_list_screen.dart';
+import '../widgets/video_opener.dart';
 
 /// A tile of the Tutorials grid.
 class _Category {
@@ -48,7 +49,7 @@ const _categories = <_Category>[
 /// otto riquadri non glielo dice. Sotto, le categorie per chi sa già cosa
 /// cerca.
 ///
-/// Tutto è aperto: nessun account, nessuna email, nessun video bloccato.
+/// Tutto è aperto a chi ha un account: nessun video è bloccato.
 class TutorialsScreen extends StatelessWidget {
   const TutorialsScreen({super.key});
 
@@ -62,7 +63,7 @@ class TutorialsScreen extends StatelessWidget {
             width: double.infinity,
             child: FilledButton.icon(
               icon: const Icon(Icons.school_outlined),
-              label: const Text('Inizia da qui — non hai mai fatto parkour?'),
+              label: const Text('Inizia da qui: le basi, con un allenatore'),
               onPressed:
                   () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -79,7 +80,7 @@ class TutorialsScreen extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.lightbulb_outline),
-                  label: const Text('Dammi un\'idea'),
+                  label: const Text('Un video a caso'),
                   onPressed:
                       () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -90,6 +91,10 @@ class TutorialsScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: VideoSafetyNote(note: null),
         ),
         Expanded(
           child: GridView.count(

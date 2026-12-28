@@ -141,11 +141,15 @@ export async function signupPage(c: Context, problem?: string, status = 200, val
 <p class="hint">Almeno 12 caratteri. Una frase che ricordi va benissimo.</p>
 <label for="birth">Data di nascita</label><input id="birth" name="birth" type="date" autocomplete="bday" required value="${values.get("birth")}">
 <p class="hint">Serve solo a controllare che tu abbia almeno 16 anni: non la conserviamo.</p>
-<p class="hint">Creando l'account accetti i <a href="/assets/assets/legal/termini.md">Termini</a>. Leggi come trattiamo i dati nell'<a href="/assets/assets/legal/privacy.md">informativa privacy</a>.</p><button>Crea account</button></form>
+<label class="check"><input name="terms" type="checkbox" value="${TERMS_VERSION}" required> Ho letto e accetto i <a href="/legale/termini">Termini di servizio</a>. So che PkFAMILY è solo uno strumento informativo e che il parkour comporta <a href="/legale/sicurezza">rischi anche gravi</a>.</label>
+<p class="hint">Leggi come trattiamo i dati nell'<a href="/legale/privacy">informativa privacy</a>.</p><button>Crea account</button></form>
 <p>Hai già un account? <a href="/accedi">Accedi</a></p>`, status);
 }
 
-/** Età minima dell'art. 8 GDPR. La data si usa qui e si butta: resta solo quando è stata confermata. */
+/** Versione dei Termini in vigore: la stessa di `termini.md`, dell'app e di 0017_avvisi.sql. */
+const TERMS_VERSION = "3";
+
+/** Età minima scelta dal titolare (la legge italiana ne chiede 14 per il consenso ai dati). La data si usa qui e si butta: resta solo quando è stata confermata. */
 export function ageProblem(value: string | undefined, today = new Date()): string | undefined {
   const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "")?.map(Number) ?? [];
   const birth = y && m && d ? new Date(Date.UTC(y, m - 1, d)) : undefined;
@@ -161,7 +165,7 @@ export async function signup(c: Context, form: Form): Promise<Response> {
   if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,28}[\p{L}\p{N}]$/u.test(name)) {
     return signupPage(c, "Il nome deve avere da 3 a 30 caratteri: lettere, numeri, spazi, punti e trattini.", 400, form);
   }
-  const problem = ageProblem(form.get("birth")) ?? await passwordProblem(c, password, address);
+  const problem = (form.get("terms") === TERMS_VERSION ? undefined : "Per creare un account devi accettare i Termini di servizio.") ?? ageProblem(form.get("birth")) ?? await passwordProblem(c, password, address);
   if (problem) return signupPage(c, problem, 400, form);
 
   const created = await steady(c.db.createUser(address, password, name), c.config.production ? 900 : 0);
@@ -173,6 +177,7 @@ export async function signup(c: Context, form: Form): Promise<Response> {
     }
   } else {
     await c.db.rpc("gw_age_confirmed", { p_user: created });
+    await c.db.rpc("gw_terms_accepted", { p_user: created, p_version: TERMS_VERSION });
     mailTo(c, address, mails.confirm(c.config, await oneTimeToken(c, created, "confirm")));
   }
   return page("Controlla la posta", html`<p>Se l'indirizzo è corretto, fra poco ricevi un'email con il link per continuare.</p>`);
