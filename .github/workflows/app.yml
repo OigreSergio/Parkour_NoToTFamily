@@ -50,6 +50,8 @@ jobs:
         working-directory: gateway
       - run: npm run e2e # l'app vera in un browser vero
         working-directory: gateway
+      - if: failure()
+        run: sed -n '49630,49645p;51545,51560p;82490,82520p' gateway/public/main.dart.js | cut -c1-240
       - uses: actions/upload-artifact@v4
         with:
           name: app-web

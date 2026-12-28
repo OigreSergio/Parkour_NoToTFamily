@@ -35,11 +35,16 @@ try {
   const id = await h.user("anna@example.test", PW, "Anna");
 
   const page = await browser.newPage({ viewport: { width: 420, height: 860 }, locale: "it-IT" });
-  page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()}`); });
-  page.on("pageerror", (e) => problems.push(`errore: ${e.stack}`));
+  page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()} ${m.location().url}`); });
+  page.on("pageerror", (e) => problems.push(`errore: ${e.stack?.split("\n").slice(0, 4).join("\n")}`));
   page.on("request", (r) => { const u = new URL(r.url()); if (u.protocol.startsWith("http")) hosts.add(u.host); });
   page.on("response", (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url().replace(h.origin, "")}`); });
 
+  // Gli errori di Dart arrivano con il messaggio vuoto: il testo sta in `dartException`.
+  await page.addInitScript(() => addEventListener("error", (e) => {
+    const inner = (e.error as { dartException?: unknown } | null)?.dartException;
+    if (inner) console.error(`Dart: ${String(inner)}`);
+  }));
   await page.goto(h.origin);
   await page.waitForURL(`${h.origin}/accedi`, { timeout: 60_000 });
   console.log("ok - senza account si finisce alla pagina di accesso");
