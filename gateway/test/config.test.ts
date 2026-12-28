@@ -38,3 +38,13 @@ test("il controllo di pubblicazione ferma file privati e segreti", () => {
   assert.equal(run({ "a.js": `const k="sb_secret_${"a".repeat(24)}"` }), 1);
   assert.equal(run({ "a.html": `const PK_SECRET = "x"` }), 1);
 });
+
+test("chiavi mancanti: la pagina dice quali, mai un valore", async () => {
+  const { default: worker } = await import("../src/index.ts");
+  const env = { ENVIRONMENT: "production", APP_ORIGIN: "https://x.example", SUPABASE_URL: "https://y.example", MAIL_PROVIDER: "brevo", MAIL_FROM: "a@x.example", SUPABASE_SECRET_KEY: "riservato" };
+  const res = await worker.fetch(new Request("https://x.example/accedi"), env, { waitUntil() {} });
+  const text = await res.text();
+  assert.equal(res.status, 503);
+  for (const name of ["SUPABASE_PUBLISHABLE_KEY", "SESSION_KEY", "MAIL_API_KEY"]) assert.ok(text.includes(name), name);
+  assert.ok(!text.includes("SUPABASE_SECRET_KEY") && !text.includes("riservato"));
+});
