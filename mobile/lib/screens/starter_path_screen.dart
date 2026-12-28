@@ -66,7 +66,9 @@ class _Intro extends StatelessWidget {
           Text(
             'Sette tappe, in quest\'ordine. Le prime tre non sembrano parkour '
             'e sono quelle che ti tengono intero: si impara a scendere prima '
-            'che a salire.',
+            'che a salire.\n\n'
+            'Sono informazioni, non un corso da seguire da soli: se sei alle '
+            'prime armi, provale solo con un allenatore qualificato presente.',
             style: theme.textTheme.bodyMedium,
           ),
         ],

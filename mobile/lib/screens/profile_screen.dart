@@ -241,14 +241,17 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                   _busy
                       ? null
                       : (v) => _guard(() async {
-                        final repo = ref.read(safetyRepositoryProvider);
+                        final declined = ref.read(
+                          safetyDeclinedProvider.notifier,
+                        );
                         if (v) {
-                          await repo.accept(
-                            await ref.read(safetyNoticeProvider.future),
-                          );
-                        } else {
-                          await repo.revoke();
+                          // Riporta all'avviso: accettare senza averlo davanti
+                          // non proverebbe niente.
+                          declined.state = false;
+                          return;
                         }
+                        await ref.read(safetyRepositoryProvider).revoke();
+                        declined.state = true;
                         ref.invalidate(safetyAcceptedProvider);
                       }),
               title: const Text('Mostra gli spot sulla mappa'),

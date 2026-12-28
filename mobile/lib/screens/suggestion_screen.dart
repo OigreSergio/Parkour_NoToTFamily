@@ -10,14 +10,14 @@ import 'tutorial_detail_screen.dart';
 
 /// Trick-category filter chips: `null` means "any category".
 const _categoryLabels = <String?, String>{
-  null: 'Any',
-  'flips': 'Flips',
-  'basics': 'Basics',
-  'vaults': 'Vaults',
-  'wall_tricks': 'Wall',
-  'bar_tricks': 'Bar',
-  'ground_tricks': 'Ground',
-  'other': 'Other',
+  null: 'Tutti',
+  'flips': 'Flip',
+  'basics': 'Basi',
+  'vaults': 'Vault',
+  'wall_tricks': 'Sui muri',
+  'bar_tricks': 'Alle sbarre',
+  'ground_tricks': 'A terra',
+  'other': 'Altro',
 };
 
 /// Suggestion generator: "New Trick" draws a fully random trick you have not
@@ -62,7 +62,7 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
     final landed = ref.watch(landedTricksProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Dammi un\'idea')),
+      appBar: AppBar(title: const Text('Un video a caso')),
       body: tutorialsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error:
@@ -76,8 +76,9 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
             child: Column(
               children: [
                 const Text(
-                  'Press "New Trick" for a random trick to try. '
-                  'Then steer it: easier, harder, or another category.',
+                  'Un video a caso da guardare, non un esercizio da provare da '
+                  'soli: se hai poca esperienza serve un allenatore '
+                  'qualificato presente.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
@@ -115,7 +116,7 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                                       (v) => v.difficulty < current.difficulty,
                                     )
                                     .toList(),
-                                'No easier trick to suggest here.',
+                                'Non ce ne sono di più facili.',
                               ),
                         ),
                       ),
@@ -131,7 +132,7 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                                       (v) => v.difficulty > current.difficulty,
                                     )
                                     .toList(),
-                                'No harder trick to suggest here.',
+                                'Non ce ne sono di più difficili.',
                               ),
                         ),
                       ),
@@ -150,7 +151,7 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                                         current.trickCategory,
                                   )
                                   .toList(),
-                              'No tricks left in other categories.',
+                              'Non ce ne sono in altre categorie.',
                             );
                           },
                         ),
@@ -173,7 +174,7 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                   onPressed:
                       pool.isEmpty
                           ? null
-                          : () => _pickFrom(pool, 'Nothing left to suggest!'),
+                          : () => _pickFrom(pool, 'Non c\'è altro da mostrare.'),
                 ),
                 const SizedBox(height: 16),
                 _BigButton(
@@ -196,7 +197,7 @@ class _SuggestionScreenState extends ConsumerState<SuggestionScreen> {
                 ),
                 if (pool.isEmpty) ...[
                   const SizedBox(height: 12),
-                  const Text('Li hai fatti tutti. Bravo.'),
+                  const Text('Non c\'è altro da mostrare.'),
                 ],
               ],
             ),

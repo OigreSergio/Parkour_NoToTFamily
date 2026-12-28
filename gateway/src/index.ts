@@ -108,7 +108,11 @@ export default {
       // Il dettaglio va nei log con un codice; all'utente solo il codice.
       const id = crypto.randomUUID().slice(0, 8);
       console.error(`errore ${id}:`, error instanceof ConfigError ? `configurazione: ${error.message}` : String(error));
-      return finish(fail(request, error instanceof ConfigError ? 503 : 500, `Errore temporaneo. Codice: ${id}`), [], request);
+      // I nomi delle variabili sono già pubblici nel repository. Si dice solo quali
+      // mancano; gli altri problemi di configurazione restano nei log.
+      const missing = error instanceof ConfigError ? [...error.message.matchAll(/([A-Z_]+) mancante/g)].map((m) => m[1]).join(", ") : "";
+      return finish(fail(request, error instanceof ConfigError ? 503 : 500,
+        missing ? `Il sito non è ancora configurato. Manca: ${missing}.` : `Errore temporaneo. Codice: ${id}`), [], request);
     }
   },
 

@@ -132,9 +132,11 @@ void main() {
     for (final atteso in [
       'gratuito',
       '16 anni', // età minima
-      'non ci si iscrive', // sotto i 16 anni
+      'consenso\ndi un genitore', // sotto i 18 anni
       'non organizziamo', // servizio informativo, non organizzativo
       'non sono ispezionati',
+      'strumento informativo',
+      'allenatore qualificato',
       'proprietà privata',
       'art. 1229', // il limite dichiarato, non aggirato
       'legge italiana',

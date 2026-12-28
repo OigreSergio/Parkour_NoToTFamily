@@ -1,10 +1,9 @@
 # Informativa privacy
 
-Ultimo aggiornamento: 28 dicembre 2026 · versione 2
+Ultimo aggiornamento: 28 dicembre 2026 · versione 3
 
 Questa informativa descrive **quello che PkFAMILY fa davvero** con i tuoi dati.
-Non è un modello riempito: ogni riga corrisponde a qualcosa che esiste nel
-codice, e dove non facciamo una cosa lo diciamo invece di lasciarlo intendere.
+Dove non facciamo una cosa lo diciamo invece di lasciarlo intendere.
 
 ## Chi tratta i tuoi dati
 
@@ -41,6 +40,14 @@ i moduli inviati davvero da te.
   averli.
 
 Base giuridica: art. 6.1.b, esecuzione del servizio che ci hai chiesto.
+
+### Quando confermi l'avviso di sicurezza
+
+Registriamo quale testo hai letto, se ti sei dichiarato con poca esperienza o
+esperto, quale versione dei Termini hai accettato e quando. La versione dei
+Termini la registriamo anche all'iscrizione.
+
+Base giuridica: art. 6.1.f, poter dimostrare che ti abbiamo informato dei rischi.
 
 ### Quello che scrivi
 
@@ -94,8 +101,8 @@ Base giuridica: art. 6.1.f.
 - **Messaggi** — finché non li cancelli o non chiudi l'account.
 - **Segnalazioni e registro di moderazione** — 12 mesi.
 - **Tentativi di accesso** — 30 giorni. **Storico della sicurezza** — 180 giorni.
-- **Presa d'atto dell'avviso di sicurezza** — finché hai l'account: è la prova
-  che sei statə informatə.
+- **Dichiarazioni sull'avviso di sicurezza e Termini accettati** — finché hai l'account: è la prova
+  che sei stato informato.
 - **Log tecnici** — secondo la politica del fornitore, tipicamente 30 giorni.
 
 ## La chat non è cifrata end-to-end
@@ -127,6 +134,10 @@ collegamento con te.
 - **Cloudflare** — consegna l'app al tuo browser e fa girare il server che sta fra
   te e il database.
 - **Brevo** — spedisce le email di conferma, di sicurezza e per la password.
+- **OpenFreeMap** — fornisce lo sfondo della mappa. Il tuo browser lo scarica da lì,
+  quindi quel servizio vede il tuo indirizzo IP e la zona di mappa che guardi.
+- **Wikimedia Commons e Mapillary (Meta)** — ospitano alcune foto degli spot. Quando
+  una compare, vedono il tuo indirizzo IP.
 - **GitHub** — solo codice e automazioni. Nessun dato personale degli utenti.
 
 L'elenco aggiornato, con le finalità, è in **Sub-responsabili**.
@@ -159,9 +170,8 @@ senza passare prima da noi, ma se ci scrivi proviamo a sistemare.
 
 ## Se hai meno di 16 anni
 
-Per aprire un account servono 16 anni compiuti. Sotto quella soglia servirebbe
-il consenso di un genitore, e oggi non abbiamo un modo serio di verificarlo:
-per ora quindi l'iscrizione non è possibile.
+Per aprire un account servono 16 anni compiuti. In Italia la legge ne chiede 14
+per il consenso ai dati personali: 16 è una scelta nostra, più prudente.
 
 ## Se qualcosa va storto
 

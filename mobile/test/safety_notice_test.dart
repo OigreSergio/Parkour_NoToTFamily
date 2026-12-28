@@ -25,12 +25,12 @@ void main() {
   });
 
   test('la versione del client combacia con quella della migration', () {
-    // `current_safety_notice_version()` in 0016_app.sql.
+    // `current_safety_notice_version()` in 0017_avvisi.sql.
     // Se cambiano di versione separatamente, il gate non ricompare mai oppure
     // ricompare sempre.
     final sql =
         File(
-          '../supabase/migrations/0016_app.sql',
+          '../supabase/migrations/0017_avvisi.sql',
         ).readAsStringSync();
 
     expect(
@@ -49,9 +49,26 @@ void main() {
     // Qualificazione del servizio come informativo e non organizzativo: è la
     // distinzione che pesa di più, molto più del disclaimer in sé.
     expect(testo, contains('non organizziamo'));
-    expect(testo, contains('non sono ispezionati'));
-    expect(testo, contains('proprietà privata'));
-    expect(testo, contains('assumerti'));
+    expect(testo, contains('nessuno spot è stato ispezionato'));
+    expect(testo, contains('privati o vietati'));
+    expect(testo, contains('strumento informativo'));
+    expect(testo, contains('allenatore qualificato'));
+    expect(testo, contains('di morte'));
+
+    // Ciò che si spunta è scritto, parola per parola, nel testo di cui si
+    // registra l'impronta.
+    for (final e in Experience.values) {
+      expect(notice.text, contains(e.declaration));
+    }
+    // E il database accetta solo l'impronta di questo testo.
+    final sql =
+        File('../supabase/migrations/0017_avvisi.sql').readAsStringSync();
+    expect(sql, contains(notice.sha256));
+    expect(sql, contains("terms_version = '$termsVersion'"));
+    expect(
+      File('assets/legal/termini.md').readAsStringSync(),
+      contains('versione $termsVersion'),
+    );
 
     // E soprattutto ciò che NON deve dire: verso un consumatore una clausola
     // che esclude la responsabilità per danni alla persona è nulla, e una

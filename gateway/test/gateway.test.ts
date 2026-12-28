@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { Browser, Harness, linkIn } from "./harness.ts";
 
@@ -16,7 +17,7 @@ const tokenOf = (link: string) => new URL(link, h.origin).searchParams.get("t")!
 
 test("registrazione: conferma via email, password salvata solo come hash", async () => {
   const b = new Browser(h);
-  assert.equal((await b.post("/registrati", { name: "Nuovo Utente", email: "nuovo@example.test", password: PW, birth: "1995-05-01" })).status, 200);
+  assert.equal((await b.post("/registrati", { name: "Nuovo Utente", email: "nuovo@example.test", password: PW, birth: "1995-05-01", terms: "3" })).status, 200);
   const { rows: [u] } = await h.pool.query("select * from auth.users where email = 'nuovo@example.test'");
   assert.match(u.encrypted_password, /^\$2[aby]\$/);
   assert.equal((await b.login("nuovo@example.test", PW)).status, 403, "senza conferma non si entra");
@@ -44,15 +45,16 @@ test("registrazione: controlli sul server, senza quelli del browser", async () =
     [{ name: "Va Bene", email: "x@example.test", password: PW, birth: "2015-01-01" }, "meno di 16 anni"],
     [{ name: "Va Bene", email: "x@example.test", password: PW, birth: "2001-02-30" }, "data inesistente"],
     [{ name: "Va Bene", email: "x@example.test", password: PW, birth: "" }, "data mancante"],
-  ] as [Record<string, string>, string][]) assert.equal((await b.post("/registrati", { birth: "1995-05-01", ...fields })).status, 400, why);
+    [{ name: "Va Bene", email: "x@example.test", password: PW, terms: "" }, "Termini non accettati"],
+  ] as [Record<string, string>, string][]) assert.equal((await b.post("/registrati", { birth: "1995-05-01", terms: "3", ...fields })).status, 400, why);
   assert.equal(await count("select count(*) from auth.users where email = 'x@example.test'"), 0);
 });
 
 test("un'email già registrata non si distingue da una nuova", async () => {
   await h.user("esiste@example.test", PW, "esiste");
   const b = new Browser(h);
-  const a1 = await b.post("/registrati", { name: "Prova Uno", email: "esiste@example.test", password: PW, birth: "1995-05-01" });
-  const a2 = await b.post("/registrati", { name: "Prova Uno", email: "mai-vista@example.test", password: PW, birth: "1995-05-01" });
+  const a1 = await b.post("/registrati", { name: "Prova Uno", email: "esiste@example.test", password: PW, birth: "1995-05-01", terms: "3" });
+  const a2 = await b.post("/registrati", { name: "Prova Uno", email: "mai-vista@example.test", password: PW, birth: "1995-05-01", terms: "3" });
   assert.deepEqual([a1.status, await a1.text()], [a2.status, await a2.text()]);
   const f1 = await b.post("/password-dimenticata", { email: "esiste@example.test" }), f2 = await b.post("/password-dimenticata", { email: "nessuno@example.test" });
   assert.deepEqual([f1.status, await f1.text()], [f2.status, await f2.text()]);
@@ -404,12 +406,25 @@ test("app: mappa solo con account e presa d'atto, chat fra due persone, proposta
   const list = async (x: Browser, url: string) => await (await x.go("GET", url)).json() as Record<string, any>[];
   for (const p of ["/api/db/spots", "/api/db/videos", "/api/people?q=ada", "/api/chat-names", `/api/comments?spot=${spot}`]) assert.equal((await anon.go("GET", p)).status, 401, p);
 
+  const text = readFileSync(new URL("../../mobile/assets/legal/safety_notice_v2.md", import.meta.url));
+  const ACK = { version: "v2", text_sha256: createHash("sha256").update(text).digest("hex"), experience: "beginner", terms_version: "3" };
   assert.deepEqual(await list(a, "/api/db/spots?select=id"), [], "prima della presa d'atto");
-  assert.equal((await a.api("POST", "/api/db/safety_acknowledgements", { user_id: idb, version: "v1", text_sha256: "x" })).status, 403, "non a nome di un altro");
-  assert.equal((await a.api("POST", "/api/db/safety_acknowledgements", { user_id: ida, version: "v1", text_sha256: "x" })).status, 201);
+  for (const [wrong, why] of [[{ text_sha256: "x" }, "testo diverso"], [{ experience: null }, "nessuna dichiarazione"], [{ terms_version: null }, "Termini non accettati"],
+    [{ version: "v1" }, "versione vecchia"], [{ accepted_at: "2020-01-01" }, "data falsa"]] as const) {
+    assert.equal((await a.api("POST", "/api/db/safety_acknowledgements", { user_id: ida, ...ACK, ...wrong })).status, 403, why);
+  }
+  assert.equal((await a.api("POST", "/api/db/safety_acknowledgements", { user_id: idb, ...ACK })).status, 403, "non a nome di un altro");
+  assert.equal((await a.api("POST", "/api/db/safety_acknowledgements", { user_id: ida, ...ACK })).status, 201);
   assert.ok((await list(a, "/api/db/spots?select=id,name,spot_photos(url)")).length > 0);
-  const again = await a.api("POST", "/api/db/safety_acknowledgements", { user_id: ida, version: "v1", text_sha256: "x" });
+  const again = await a.api("POST", "/api/db/safety_acknowledgements", { user_id: ida, ...ACK });
   assert.deepEqual([again.status, ((await again.json()) as { code: string }).code], [400, "23505"]);
+  const ownAck = `/api/db/safety_acknowledgements?user_id=eq.${ida}&version=eq.v2`;
+  assert.equal((await a.api("PATCH", ownAck, { accepted_at: "2020-01-01" })).status, 403, "la data non si riscrive");
+  assert.ok((await a.api("PATCH", ownAck, { revoked_at: "2026-01-01T00:00:00Z" })).ok);
+  assert.deepEqual(await list(a, "/api/db/spots?select=id"), [], "revocato: niente spot");
+  assert.ok((await a.api("PATCH", ownAck, { revoked_at: null, experience: "experienced" })).ok);
+  assert.deepEqual((await h.pool.query("select experience, accepted from pk_private.safety_history where user_id = $1 order by id", [ida])).rows,
+    [{ experience: "beginner", accepted: true }, { experience: "beginner", accepted: false }, { experience: "experienced", accepted: true }]);
 
   assert.deepEqual((await list(a, "/api/people?q=ben")).map((p) => p.name), ["Ben"]);
   assert.deepEqual(await list(a, "/api/people?q=en"), [], "né per pezzi di nome, né sotto le tre lettere");

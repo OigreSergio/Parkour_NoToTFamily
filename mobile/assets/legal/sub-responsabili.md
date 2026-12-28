@@ -1,8 +1,8 @@
 # Chi tratta i dati per conto nostro
 
-Ultimo aggiornamento: 28 dicembre 2026 · versione 2
+Ultimo aggiornamento: 28 dicembre 2026 · versione 3
 
-Questi sono tutti i fornitori che toccano dati degli utenti. L'elenco è corto
+Questi sono i fornitori che trattano dati degli utenti. L'elenco è corto
 perché la cosa più semplice per proteggere dei dati è non spargerli in giro.
 
 ## Supabase
@@ -43,6 +43,13 @@ I dati che scambi con l'app passano dal server, che non li conserva.
 **Dati degli utenti trattati:** nessuno. Il codice è pubblico e non contiene dati
 personali; il backup automatico pubblica solo contenuti della community — spot,
 foto, video — e nessuna informazione sugli iscritti.
+
+## Servizi da cui il tuo browser scarica la mappa e le foto
+
+**OpenFreeMap** fornisce lo sfondo della mappa. **Wikimedia Commons** e
+**Mapillary** (Meta) ospitano alcune foto degli spot. Non mandiamo loro nessun
+dato del tuo account, ma il browser si collega direttamente: vedono il tuo
+indirizzo IP e cosa viene scaricato, come qualsiasi sito.
 
 ## YouTube (Google)
 

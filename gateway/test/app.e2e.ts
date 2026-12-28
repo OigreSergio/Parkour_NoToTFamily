@@ -29,6 +29,12 @@ async function sees(page: Page, text: string): Promise<void> {
 }
 const press = async (page: Page, name: string | RegExp) => { await page.getByRole("button", { name }).or(page.getByRole("tab", { name })).first().click({ timeout: 15_000 }); };
 
+/** Tocca l'elemento che contiene quel testo, qualunque ruolo gli dia Flutter. */
+const tap = async (page: Page, text: string) => {
+  const target = page.locator(`flt-semantics[aria-label*="${text}"], flt-semantics:has(> span:text("${text}")), [role=checkbox]:has-text("${text}"), [role=button]:has-text("${text}"), [role=radio]:has-text("${text}")`).last();
+  await target.click({ timeout: 15_000 });
+};
+
 try {
   const spots = execFileSync("python3", [fileURLToPath(new URL("../../scripts/spots_import_sql.py", import.meta.url))], { maxBuffer: 1e8 });
   const videos = execFileSync("python3", [fileURLToPath(new URL("../../scripts/videos_import_sql.py", import.meta.url))], { maxBuffer: 1e8 });
@@ -51,6 +57,12 @@ try {
   console.log("ok - senza account si finisce alla pagina di accesso");
   assert.ok(!h.seen.some((s) => s.path.includes("/rest/v1/spots")), "nessuno spot chiesto senza account");
 
+  for (const [path, words] of [["termini", "strumento informativo"], ["note-legali", "Titolare"], ["privacy", "Brevo"], ["sicurezza", "allenatore qualificato"]] as const) {
+    const res = await fetch(`${h.origin}/legale/${path}`);
+    assert.ok(res.ok && (await res.text()).includes(words), `testo legale ${path}`);
+  }
+  console.log("ok - i testi legali si leggono senza account");
+
   await page.fill("#email", "anna@example.test"); await page.fill("#password", PW);
   await page.click("main form button, form button");
   await page.waitForURL(`${h.origin}/`);
@@ -58,10 +70,21 @@ try {
   await page.evaluate(() => (document.querySelector("flt-semantics-placeholder") as HTMLElement).click());
 
   await sees(page, "Continua senza spot");
-  await press(page, "Ho capito, continuo");
+  // Finché non si dichiara, il pulsante resta spento.
+  await sees(page, "Leggi fino in fondo e completa");
+  await page.mouse.move(210, 300);
+  for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, 800); await page.waitForTimeout(120); }
+  assert.equal(await page.getByRole("button", { name: "Confermo e apro la mappa" }).count(), 0);
+  await tap(page, "Avanzato o esperto");
+  await sees(page, "mi assumo la responsabilità delle mie scelte");
+  for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 800); await page.waitForTimeout(120); }
+  await tap(page, "Sono un praticante avanzato");
+  await tap(page, "accetto i Termini di servizio");
+  await press(page, "Confermo e apro la mappa");
   await sees(page, "Lista");
   await page.waitForTimeout(8000);
-  assert.equal((await h.pool.query("select count(*)::int n from public.safety_acknowledgements where user_id = $1", [id])).rows[0].n, 1);
+  assert.deepEqual((await h.pool.query("select version, experience, terms_version from public.safety_acknowledgements where user_id = $1", [id])).rows,
+    [{ version: "v2", experience: "experienced", terms_version: "3" }]);
   assert.ok(h.seen.some((s) => s.path.includes("offset=1000")), "chiede anche gli spot oltre i primi mille");
   // Lo sfondo della mappa: i dati arrivano e finiscono davvero sullo schermo.
   assert.ok(tiles > 0, "la mappa scarica le strade");
@@ -76,7 +99,7 @@ try {
   }, shot);
   console.log(`mappa: ${tiles} riquadri, ${colours.quanti} colori, il più diffuso copre il ${Math.round(colours.sfondo * 100)}%`);
   assert.ok(colours.quanti > 60 && colours.sfondo < 0.8, "la mappa non è vuota");
-  await press(page, /Lista/); await sees(page, "Roma, Italia · Verificato");
+  await press(page, /Lista/); await sees(page, "Roma, Italia · Posizione verificata");
   await press(page, /Chat/); await sees(page, "Nessuna conversazione");
   await press(page, /Video/); await sees(page, "Inizia da qui");
   await press(page, /Profilo/); await sees(page, "Anna");

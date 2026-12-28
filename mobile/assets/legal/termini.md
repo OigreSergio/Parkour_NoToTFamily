@@ -1,11 +1,11 @@
 # Termini di servizio
 
-Ultimo aggiornamento: 28 dicembre 2026 · versione 2
+Ultimo aggiornamento: 28 dicembre 2026 · versione 3
 
 ## Cos'è PkFAMILY
 
-Una mappa degli spot di parkour, una chat per la community e dei video per chi
-inizia. È un progetto della community, **gratuito**: niente abbonamenti, niente
+Una mappa degli spot di parkour, una chat per la community e una
+raccolta di video. È un progetto della community, **gratuito**: niente abbonamenti, niente
 pubblicità, niente funzioni a pagamento. Se un giorno cambierà, lo diremo prima.
 
 Il servizio è offerto da una persona fisica, non da una società. I recapiti sono
@@ -15,45 +15,57 @@ in **Note legali**.
 
 Questa parte conta più del resto, quindi sta in alto.
 
-**Non organizziamo, non supervisioniamo e non promuoviamo alcuna attività
-sportiva.** Non c'è un istruttore dietro la mappa, non c'è una società sportiva,
-non c'è nessuno che ti dica di andare da qualche parte. PkFAMILY raccoglie in un
-posto solo un'informazione che nella community già circola.
+**PkFAMILY è uno strumento informativo.** Raccoglie in un posto solo
+informazioni su luoghi usati da chi pratica parkour. Non è un corso, non è un
+invito ad allenarsi in quei luoghi e non sostituisce un allenatore qualificato.
 
-**Gli spot non sono ispezionati né certificati.** Sono luoghi pubblici, o posti
-segnalati da altri praticanti. Nessuno ne ha verificato la sicurezza, le
-condizioni cambiano nel tempo, e la maggior parte degli spot sulla mappa non è
-mai stata visitata da nessuno di noi — dove non sappiamo qualcosa, lo scriviamo
-«non valutato» invece di riempirlo con un valore qualsiasi.
+**Attraverso PkFAMILY non organizziamo allenamenti, non diamo lezioni e non
+sorvegliamo nessuno.** Chi gestisce il progetto, o chi vi partecipa, può
+praticare o insegnare parkour per conto proprio: questo non fa di PkFAMILY una
+scuola, né di chi usa la mappa un suo allievo. Gli incontri concordati in chat li
+organizza chi vi partecipa. Il ruolo «istruttore» mostrato nell'app non è una
+garanzia nostra: titoli e assicurazione vanno chiesti alla persona.
 
-**Alcuni spot possono trovarsi su proprietà privata.** Verificare prima di
-entrare è responsabilità di chi si muove.
+**Gli spot non sono ispezionati, collaudati né dichiarati sicuri.** «Posizione
+verificata» vuol dire solo che il luogo esiste in quel punto. Le condizioni
+cambiano nel tempo, molte informazioni arrivano da altri utenti e possono essere
+sbagliate o vecchie. Dove non sappiamo qualcosa scriviamo «non valutato».
+
+**Alcuni spot possono trovarsi su proprietà privata o in luoghi vietati.**
+Verificare prima di entrare e rispettare i divieti spetta a chi si muove.
 
 ## Il rischio della pratica
 
-Il parkour comporta un rischio concreto di infortunio. Il livello, le condizioni
-del luogo, il meteo, le tue condizioni fisiche del momento: li valuti tu, sul
-posto, ogni volta.
+Il parkour comporta un rischio concreto di infortunio, anche grave o permanente,
+e nei casi peggiori di morte. Vale anche per chi è esperto.
 
-Usando la mappa dichiari di aver letto queste informazioni e di **assumerti
-consapevolmente quel rischio**.
+**Se hai poca o nessuna esperienza** ti sconsigliamo di allenarti nei luoghi
+mostrati senza un allenatore qualificato presente.
 
-Quello che segue è importante e va detto senza giri di parole: **questa non è
-una rinuncia ai tuoi diritti, e non potrebbe esserlo.** Nessun testo può
-escludere la responsabilità per dolo o colpa grave (art. 1229 del codice
-civile), né limitare quella per danni alla persona nei confronti di un
-consumatore (artt. 33 e 36 del Codice del consumo). Se ti facciamo un danno, ne
-rispondiamo. Non ti chiediamo di firmare il contrario, perché una clausola nulla
-non protegge nessuno — segnala solo che chi l'ha scritta si credeva coperto.
+**Se hai meno di 18 anni** lo stesso vale a qualunque livello, e serve il consenso
+di un genitore.
 
-Ti consigliamo un'assicurazione infortuni. Non è un adempimento: è che una
-caviglia rotta costa, e una polizza no.
+**Se sei un praticante avanzato o esperto** decidi tu, sul posto e ogni volta, se
+praticare: valuti il luogo, il meteo, le tue condizioni e le tue capacità, e ti
+assumi la responsabilità delle tue scelte.
+
+Per questo, prima di mostrarti gli spot, ti chiediamo di indicare la tua
+esperienza e di confermare la dichiarazione corrispondente. Registriamo quale
+testo hai letto, cosa hai dichiarato e quando.
+
+**Cosa non cambia.** Quella dichiarazione riguarda le tue scelte e i rischi
+propri del parkour. Non toglie i diritti che la legge ti riconosce e non esclude
+le responsabilità che per legge non si possono escludere: quella per dolo o colpa
+grave (art. 1229 del codice civile) e, verso un consumatore, quella per danni alla
+persona (artt. 33 e 36 del Codice del consumo).
+
+Ti consigliamo un'assicurazione infortuni.
 
 ## Chi può iscriversi
 
-Servono **16 anni**. Non è una regola nostra: sotto quella soglia il GDPR chiede
-il consenso di chi esercita la responsabilità genitoriale, e oggi non abbiamo un
-modo serio di verificarlo. Per ora, quindi, sotto i 16 anni non ci si iscrive.
+Servono **16 anni**. È una scelta nostra, più severa della legge italiana, che per
+il consenso ai dati personali ne chiede 14: sotto quell'età dovremmo verificare
+il consenso di un genitore, e oggi non abbiamo un modo serio di farlo.
 
 Se scopriamo un account aperto sotto età lo chiudiamo, e ti diciamo perché.
 
@@ -85,8 +97,8 @@ nell'informativa.
 Gli spot proposti passano da una revisione prima di comparire sulla mappa: fino
 ad allora li vedi solo tu.
 
-Puoi segnalare spot, messaggi, commenti e persone. **Chi segnali non saprà che
-sei statə tu.**
+Puoi segnalare spot, messaggi, commenti e persone. **A chi segnali non diciamo
+che sei stato tu o che sei stata tu.**
 
 Se rimuoviamo un tuo contenuto o rifiutiamo una tua proposta, **ti diciamo
 perché**: la motivazione arriva nel tuo profilo. È un obbligo del Regolamento
@@ -105,7 +117,8 @@ Il servizio è gratuito e va «così com'è». Non garantiamo che sia sempre
 raggiungibile, che i dati siano completi, né che uno spot esista ancora. Facciamo
 del nostro meglio; se qualcosa si rompe lo sistemiamo quando possiamo.
 
-Facciamo copie di sicurezza, ma tieni tu una copia di quello a cui tieni.
+Non possiamo promettere copie di sicurezza: tieni tu una copia di quello a cui
+tieni.
 
 ## Chiudere
 
@@ -127,3 +140,5 @@ Si applica la legge italiana.
 Se sei un consumatore, per le controversie è competente **il giudice del luogo
 in cui risiedi o hai il domicilio**, e nessuna clausola di questi termini può
 toglierti quel diritto.
+
+Se una parte di questi termini non fosse valida, il resto continua a valere.

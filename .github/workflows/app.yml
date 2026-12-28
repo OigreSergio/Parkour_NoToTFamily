@@ -3,9 +3,9 @@ name: App
 # Compila l'app esattamente come fa Cloudflare, dopo averla controllata.
 on:
   push:
-    paths: ["mobile/**", "gateway/**", "supabase/migrations/0016_app.sql", ".github/workflows/app.yml"]
+    paths: ["mobile/**", "gateway/**", "supabase/migrations/**", ".github/workflows/app.yml"]
   pull_request:
-    paths: ["mobile/**", "gateway/**", "supabase/migrations/0016_app.sql", ".github/workflows/app.yml"]
+    paths: ["mobile/**", "gateway/**", "supabase/migrations/**", ".github/workflows/app.yml"]
   workflow_dispatch: {}
 
 permissions:

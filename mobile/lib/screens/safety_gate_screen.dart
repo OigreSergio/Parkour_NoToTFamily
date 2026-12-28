@@ -23,6 +23,11 @@ class SafetyGateScreen extends ConsumerStatefulWidget {
 
 class _SafetyGateScreenState extends ConsumerState<SafetyGateScreen> {
   bool _busy = false;
+  Experience? _experience;
+  bool _declared = false;
+  bool _terms = false;
+
+  bool get _complete => _experience != null && _declared && _terms;
   String? _error;
 
   Future<void> _accept(SafetyNotice notice) async {
@@ -31,7 +36,7 @@ class _SafetyGateScreenState extends ConsumerState<SafetyGateScreen> {
       _error = null;
     });
     try {
-      await ref.read(safetyRepositoryProvider).accept(notice);
+      await ref.read(safetyRepositoryProvider).accept(notice, _experience!);
       ref.invalidate(safetyAcceptedProvider);
     } catch (err) {
       setState(
@@ -63,7 +68,14 @@ class _SafetyGateScreenState extends ConsumerState<SafetyGateScreen> {
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
-                      child: MarkdownText(source: notice.text),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          MarkdownText(source: notice.text),
+                          const SizedBox(height: 24),
+                          _declarations(theme),
+                        ],
+                      ),
                     ),
                   ),
                   if (_error != null)
@@ -81,9 +93,18 @@ class _SafetyGateScreenState extends ConsumerState<SafetyGateScreen> {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
-                            onPressed: _busy ? null : () => _accept(notice),
+                            // Niente caselle già spuntate e niente scorciatoie:
+                            // prima si scorre il testo, poi si dichiara.
+                            onPressed:
+                                _busy || !_complete
+                                    ? null
+                                    : () => _accept(notice),
                             child: Text(
-                              _busy ? 'Un momento…' : 'Ho capito, continuo',
+                              _busy
+                                  ? 'Un momento…'
+                                  : _complete
+                                  ? 'Confermo e apro la mappa'
+                                  : 'Leggi fino in fondo e completa',
                             ),
                           ),
                         ),
@@ -110,6 +131,48 @@ class _SafetyGateScreenState extends ConsumerState<SafetyGateScreen> {
       ),
     );
   }
+
+  Widget _declarations(ThemeData theme) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Qual è la tua esperienza?', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 12),
+      SegmentedButton<Experience>(
+        emptySelectionAllowed: true,
+        showSelectedIcon: false,
+        segments: [
+          for (final e in Experience.values)
+            ButtonSegment(value: e, label: Text(e.label)),
+        ],
+        selected: {if (_experience case final e?) e},
+        onSelectionChanged:
+            (selected) => setState(() {
+              _experience = selected.firstOrNull;
+              // Dichiarazione diversa, conferma nuova.
+              _declared = false;
+            }),
+      ),
+      if (_experience case final e?)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _declared,
+          onChanged: (v) => setState(() => _declared = v ?? false),
+          title: Text(e.declaration, style: theme.textTheme.bodyMedium),
+        ),
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        value: _terms,
+        onChanged: (v) => setState(() => _terms = v ?? false),
+        title: Text(
+          'Ho letto e accetto i Termini di servizio (versione $termsVersion), '
+          'che trovi qui sotto.',
+          style: theme.textTheme.bodyMedium,
+        ),
+      ),
+    ],
+  );
 }
 
 class _LoadError extends StatelessWidget {
@@ -166,9 +229,10 @@ class SpotSafetyReminder extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Spot non ispezionato né certificato: le condizioni cambiano nel '
-              'tempo, e alcuni spot sono su proprietà privata. Vai per gradi e '
-              'valuta tu il posto, sul posto.',
+              'Informazione, non un invito ad allenarsi qui. Spot non ispezionato '
+              'né dichiarato sicuro: rischio di infortuni anche gravi. Se hai '
+              'poca esperienza o meno di 18 anni, solo con un allenatore '
+              'qualificato presente. Controlla sul posto condizioni e divieti.',
               style: theme.textTheme.bodySmall,
             ),
           ),

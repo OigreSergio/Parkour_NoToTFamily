@@ -28,4 +28,5 @@ flutter build web --release --csp --no-web-resources-cdn --pwa-strategy=none
 find "$PUBLIC" -mindepth 1 -maxdepth 1 ! -name pk.css ! -name _headers -exec rm -rf {} +
 cp -R build/web/. "$PUBLIC/"
 find "$PUBLIC" \( -name '*.symbols' -o -name '*.map' -o -name '.last_build_id' -o -name '.DS_Store' \) -delete
+node "$HERE/scripts/legal_pages.ts"
 echo "App pronta: $(du -sh "$PUBLIC" | cut -f1)"

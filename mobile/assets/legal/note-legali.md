@@ -1,6 +1,6 @@
 # Note legali
 
-Ultimo aggiornamento: 28 dicembre 2026 · versione 2
+Ultimo aggiornamento: 28 dicembre 2026 · versione 3
 
 ## Chi gestisce PkFAMILY
 
