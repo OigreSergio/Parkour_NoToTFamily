@@ -17,15 +17,14 @@ class VideoRepository {
 
   static const String _table = 'videos';
 
-  /// Le colonne che esistono dopo le migration 0006 e 0008.
+  /// Le colonne che esistono dopo la migrazione 0018.
   ///
-  /// `thumbnail_url`, `trick_category` e `difficulty` non ci sono: il modello
-  /// le tratta come opzionali, così l'app funziona anche prima che vengano
-  /// aggiunte. Nessuna miniatura remota è un bene, non un limite — vedi
+  /// `thumbnail_url` non c'è: il modello la tratta come opzionale. Nessuna miniatura remota è un bene, non un limite — vedi
   /// `VideoOpener`.
   static const String _columns =
       'id, title, url, category, level, created_at, '
-      'is_starter, order_index, stage, description, safety_note, author';
+      'is_starter, order_index, stage, description, safety_note, author, '
+      'difficulty, trick_category';
 
   Future<List<TutorialVideo>> fetchTutorials({
     String? category,

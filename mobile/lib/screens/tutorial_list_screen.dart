@@ -8,11 +8,10 @@ import '../widgets/difficulty_gauge.dart';
 import '../widgets/error_view.dart';
 import 'tutorial_detail_screen.dart';
 
-/// Scrollable list of trick tutorials, optionally filtered by category.
+/// I movimenti di una categoria, dal più facile al più difficile.
 ///
-/// Every row shows the thumbnail, the trick name, a 1–10 difficulty gauge and
-/// a "landed" toggle. Locked (premium) tutorials show a lock badge but remain
-/// browsable by everyone.
+/// In cima si sceglie il livello, con quanti video ha: così si vede subito che
+/// oltre alle basi c'è dell'altro, e dove.
 class TutorialListScreen extends ConsumerStatefulWidget {
   const TutorialListScreen({
     super.key,
@@ -32,24 +31,22 @@ class TutorialListScreen extends ConsumerStatefulWidget {
 class _TutorialListScreenState extends ConsumerState<TutorialListScreen> {
   String _search = '';
   bool _searching = false;
+  String? _level;
+
+  bool _inCategory(TutorialVideo v) =>
+      widget.trickCategory == null || v.trickCategory == widget.trickCategory;
 
   List<TutorialVideo> _filter(List<TutorialVideo> all) {
     final query = _search.trim().toLowerCase();
     final items =
         all
-            .where(
-              (v) =>
-                  widget.trickCategory == null ||
-                  v.trickCategory == widget.trickCategory,
-            )
+            .where(_inCategory)
+            .where((v) => _level == null || v.level == _level)
             .where(
               (v) => query.isEmpty || v.title.toLowerCase().contains(query),
             )
             .toList();
-    items.sort(
-      (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-    );
-    return items;
+    return items..sort(TutorialVideo.byDifficulty);
   }
 
   @override
@@ -85,15 +82,12 @@ class _TutorialListScreenState extends ConsumerState<TutorialListScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error:
             (error, _) => ErrorView(
-              message: 'Could not load tutorials.\n$error',
+              message: 'Non riesco a caricare i video.\n$error',
               onRetry: () => ref.invalidate(tutorialsProvider),
             ),
         data: (all) {
           final tutorials = _filter(all);
-          if (tutorials.isEmpty) {
-            return const Center(child: Text('Qui non c\'è ancora niente.'));
-          }
-          return RefreshIndicator(
+          final list = RefreshIndicator(
             onRefresh: () => ref.refresh(tutorialsProvider.future),
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -107,7 +101,44 @@ class _TutorialListScreenState extends ConsumerState<TutorialListScreen> {
               },
             ),
           );
+          return Column(
+            children: [
+              _levelChips(all.where(_inCategory)),
+              Expanded(
+                child:
+                    tutorials.isEmpty
+                        ? const Center(
+                          child: Text('Qui non c\'è ancora niente.'),
+                        )
+                        : list,
+              ),
+            ],
+          );
         },
+      ),
+    );
+  }
+
+  Widget _levelChips(Iterable<TutorialVideo> videos) {
+    int count(String level) => videos.where((v) => v.level == level).length;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        spacing: 8,
+        children: [
+          ChoiceChip(
+            label: Text('Tutti (${videos.length})'),
+            selected: _level == null,
+            onSelected: (_) => setState(() => _level = null),
+          ),
+          for (final level in TutorialVideo.levels)
+            ChoiceChip(
+              label: Text('${TutorialVideo.levelName(level)} (${count(level)})'),
+              selected: _level == level,
+              onSelected: (_) => setState(() => _level = level),
+            ),
+        ],
       ),
     );
   }
@@ -123,7 +154,12 @@ class _TutorialRow extends ConsumerWidget {
     return ListTile(
       leading: _Thumbnail(url: video.thumbnailUrl),
       title: Text(video.title),
-      subtitle: video.author == null ? null : Text('di ${video.author}'),
+      subtitle: Text(
+        [
+          video.livelloLeggibile,
+          if (video.author != null) 'di ${video.author}',
+        ].join(' · '),
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

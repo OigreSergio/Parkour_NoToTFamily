@@ -102,6 +102,12 @@ try {
   await press(page, /Lista/); await sees(page, "Roma, Italia · Posizione verificata");
   await press(page, /Chat/); await sees(page, "Nessuna conversazione");
   await press(page, /Video/); await sees(page, "Inizia da qui");
+  // Ogni categoria ha dei video, e si vedono anche quelli oltre il livello 1.
+  await press(page, "Flip"); await sees(page, "Avanzato (3)"); await sees(page, "Difficoltà 8 su 10");
+  await page.goBack(); await sees(page, "Inizia da qui");
+  await press(page, "Vault"); await sees(page, "Intermedio (");
+  await press(page, /Avanzato/); await sees(page, "DOUBLE KONG");
+  await page.goBack(); await sees(page, "Inizia da qui");
   await press(page, /Profilo/); await sees(page, "Anna");
 
   const cookies = await page.context().cookies();

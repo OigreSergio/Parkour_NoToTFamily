@@ -1,18 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:video_player/video_player.dart';
 
 import '../models/video.dart';
 import '../widgets/video_opener.dart';
 import '../providers.dart';
 import '../widgets/difficulty_gauge.dart';
 
-/// Tutorial detail: video player (or premium paywall), difficulty, level and
-/// description.
-///
-/// Beginner tutorials play for everyone — anonymous visitors and guests who
-/// signed in without an email included. When the backend marks the video as
-/// `locked`, the player is replaced with a subscription prompt.
+/// La scheda di un movimento: video, difficoltà, livello, descrizione e
+/// l'avvertenza di sicurezza, che qui c'è sempre.
 class TutorialDetailScreen extends ConsumerWidget {
   const TutorialDetailScreen({super.key, required this.video});
 
@@ -32,14 +27,14 @@ class TutorialDetailScreen extends ConsumerWidget {
           Row(
             children: [
               DifficultyGauge(difficulty: video.difficulty, size: 40),
-              const SizedBox(width: 12),
+              if (video.difficulty != null) const SizedBox(width: 12),
               Chip(
                 visualDensity: VisualDensity.compact,
                 label: Text(video.livelloLeggibile),
               ),
               const Spacer(),
               IconButton(
-                tooltip: landed ? 'Landed! Tap to unset' : 'Mark as landed',
+                tooltip: landed ? 'Fatto — tocca per togliere' : 'Segna come fatto',
                 icon: Icon(
                   Icons.directions_run,
                   size: 28,
@@ -55,80 +50,12 @@ class TutorialDetailScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           Text(
             video.description.isEmpty
-                ? 'No description yet.'
+                ? 'Nessuna descrizione.'
                 : video.description,
             style: Theme.of(context).textTheme.bodyLarge,
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shown instead of the player when the tutorial requires a subscription.
-class _TutorialPlayer extends StatefulWidget {
-  const _TutorialPlayer({required this.url});
-
-  final String url;
-
-  @override
-  State<_TutorialPlayer> createState() => _TutorialPlayerState();
-}
-
-class _TutorialPlayerState extends State<_TutorialPlayer> {
-  late final VideoPlayerController _controller;
-  bool _ready = false;
-  bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-    _controller
-        .initialize()
-        .then((_) {
-          if (mounted) setState(() => _ready = true);
-        })
-        .catchError((Object _) {
-          if (mounted) setState(() => _failed = true);
-        });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_failed) {
-      return const ColoredBox(
-        color: Colors.black12,
-        child: Center(child: Text('Non riesco a caricare questo video.')),
-      );
-    }
-    if (!_ready) {
-      return const ColoredBox(
-        color: Colors.black12,
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    return GestureDetector(
-      onTap:
-          () => setState(() {
-            if (_controller.value.isPlaying) {
-              _controller.pause();
-            } else {
-              _controller.play();
-            }
-          }),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          VideoPlayer(_controller),
-          if (!_controller.value.isPlaying)
-            const Icon(Icons.play_circle, size: 64, color: Colors.white70),
+          const SizedBox(height: 16),
+          VideoSafetyNote(note: video.safetyNote),
         ],
       ),
     );
